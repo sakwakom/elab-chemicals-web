@@ -1,0 +1,611 @@
+import { ProductFactSheetSchema, type ProductFactSheet } from "./schema";
+
+const RAW_PRODUCTS: ProductFactSheet[] = [
+  {
+    slug: "alkatex-g",
+    code: "72003",
+    canonicalName: "Alkatex G",
+    searchAliases: ["Alkatex", "ALKATEX"],
+    categoryId: "cip-sip",
+    categoryLabel: "CIP & SIP Sanitizers",
+    shortSummary:
+      "Heavy-duty low-foam alkaline CIP detergent formulated for dairy, brewery, and food processing lines.",
+    activeChemistry: "Caustic Alkaline CIP Detergent with Sequestering Agents",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Removes protein, fat, and baked-on organic soil in closed circuits",
+      "Hard-water tolerant sequestration prevents scale deposition",
+      "Free-rinsing, low-foam profile for high-turbulence CIP circulation",
+      "Low cost-in-use validated via plant titration checks",
+    ],
+    applications: [
+      {
+        area: "Dairy Pasteurizers & Milk Lines",
+        targetSoilOrPurpose: "Milk fat, protein film & organic deposits",
+        method: "Automated or batch CIP circulation",
+      },
+      {
+        area: "Brewery & Beverage Tanks",
+        targetSoilOrPurpose: "Fermentation soil & wort residues",
+        method: "Closed-vessel CIP spray ball wash",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PET / Glass / Cans"],
+    avoidSurfaces: ["Aluminum", "Zinc & Galvanized Steel", "Tin"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Corrosive alkali. Wear chemical splash goggles, protective apron, and nitrile/rubber gloves.",
+    storageNote:
+      "Store upright in original sealed HDPE container away from strong acids.",
+    sdsUrl: null,
+  },
+  {
+    slug: "supacid-pn",
+    code: "72007",
+    canonicalName: "Supacid PN",
+    searchAliases: ["Supacid", "SUPACID®"],
+    categoryId: "cip-sip",
+    categoryLabel: "CIP & SIP Sanitizers",
+    shortSummary:
+      "Concentrated acid descaler for removing milk stone, beer stone, and mineral scale in CIP circuits.",
+    activeChemistry: "Phosphoric / Nitric Acid CIP Descaler",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Rapidly dissolves calcium, magnesium, and milk-stone scale",
+      "Passivates and brightens food-grade stainless-steel pipelines",
+      "Low-foaming for uninterrupted CIP pump pressure",
+    ],
+    applications: [
+      {
+        area: "Heat Exchangers & Evaporators",
+        targetSoilOrPurpose: "Milk stone, beer stone & hard-water scale",
+        method: "Periodic acid CIP descaling step",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PVC / Drains"],
+    avoidSurfaces: ["Mild Steel", "Aluminum", "Marble / Terrazzo"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Corrosive acid. Wear face shield/goggles, acid-resistant gloves, and boots.",
+    storageNote: "Keep tightly closed in cool ventilated store; segregate from alkalis.",
+    sdsUrl: null,
+  },
+  {
+    slug: "paraxyl-ls",
+    code: "72019",
+    canonicalName: "Paraxyl LS",
+    searchAliases: ["Paraxyl"],
+    categoryId: "cip-sip",
+    categoryLabel: "CIP & SIP Sanitizers",
+    shortSummary:
+      "Broad-spectrum peracetic acid terminal sanitizer for food, dairy, and beverage CIP/SIP systems.",
+    activeChemistry: "Stabilized Peracetic Acid (PAA) & Hydrogen Peroxide",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Effective cold-water sanitization across bacteria, yeast, and mold",
+      "Decomposes cleanly into water, oxygen, and acetic acid",
+      "Non-foaming formula suited for automated CIP dosing",
+    ],
+    applications: [
+      {
+        area: "Aseptic Fillers & Bottling Lines",
+        targetSoilOrPurpose: "Terminal microbial sanitization (SIP)",
+        method: "Closed-loop cold rinse sanitization",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PET / Glass / Cans", "Ceramic & Porcelain"],
+    avoidSurfaces: ["Mild Steel", "Copper & Brass"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Oxidizing corrosive liquid. Wear goggles, chemical gloves, and ensure ventilation.",
+    storageNote:
+      "Store upright in vented original jerrycan away from heat and direct sunlight.",
+    sdsUrl: null,
+  },
+  {
+    slug: "drytexx-sp10",
+    code: "72014",
+    canonicalName: "DryTexx SP10",
+    searchAliases: ["DryTexx SPF", "DRYTEXX SPF"],
+    categoryId: "cip-sip",
+    categoryLabel: "CIP & SIP Sanitizers",
+    shortSummary:
+      "Fast-evaporating, ready-to-use surface sanitizer engineered for low-moisture food zones.",
+    activeChemistry: "Alcohol-Based Rapid-Evaporation Food-Contact Sanitizer",
+    applicationMode: "Undiluted Application (Ready-to-Use)",
+    keyBenefits: [
+      "Undiluted application — eliminates water introduction in dry processing zones",
+      "Evaporates rapidly leaving zero residue on belts, slicers, and scales",
+      "Ideal between allergen or SKU changeovers",
+    ],
+    applications: [
+      {
+        area: "Bakery, Milling, Confectionery & Dry Pack",
+        targetSoilOrPurpose: "Microbial control where water cannot be used",
+        method: "Spray or wipe undiluted onto clean surfaces",
+      },
+    ],
+    safeSurfaces: [
+      "Stainless Steel",
+      "Aluminum",
+      "Mild Steel",
+      "PET / Glass / Cans",
+      "Ceramic & Porcelain",
+    ],
+    avoidSurfaces: ["Unsealed Acrylics (spot-test plastics first)"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Flammable liquid. Keep away from ignition sources; use eye protection.",
+    storageNote: "Store in cool, dry, well-ventilated flammable-safe cabinet.",
+    sdsUrl: null,
+  },
+  {
+    slug: "hc-duo",
+    code: "72011",
+    canonicalName: "HC Duo",
+    searchAliases: ["HC-Duo"],
+    categoryId: "foam-cop",
+    categoryLabel: "Foam Cleaning (COP)",
+    shortSummary:
+      "Chlorinated high-foam alkaline cleaner for vertical walls, floors, and open plant equipment.",
+    activeChemistry: "Chlorinated Alkaline High-Foam Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Dense clinging foam increases contact time on vertical stainless surfaces",
+      "Combines alkaline grease cutting with chlorine protein destaining",
+      "Controls odors and biofilm in meat, poultry, and fish plants",
+    ],
+    applications: [
+      {
+        area: "Abattoirs, Meat & Poultry Open Plant",
+        targetSoilOrPurpose: "Blood, protein, animal fats & surface biofilm",
+        method: "Foam lance / central foam station application",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PVC / Drains"],
+    avoidSurfaces: ["Aluminum", "Mild Steel", "Soft Metals"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary:
+      "Corrosive. Never mix with acids (releases chlorine gas). Wear goggles & gloves.",
+    storageNote: "Store cool and shaded away from acids and reducing agents.",
+    sdsUrl: null,
+  },
+  {
+    slug: "drain-max-gc",
+    code: "72022",
+    canonicalName: "Drain-Max GC",
+    searchAliases: ["Drain-Max", "DRAIN-MAX"],
+    categoryId: "housekeeping",
+    categoryLabel: "Housekeeping",
+    shortSummary:
+      "Bio-enzymatic drain and grease-trap maintainer that digests fats, oils, and organic buildup.",
+    activeChemistry: "Multi-Strain Bio-Enzymatic Formulation",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Digests FOG (fats, oils, grease) to keep plant & kitchen drains free-flowing",
+      "Eliminates foul drain odors at the biological source",
+      "Non-corrosive to PVC, stainless steel, and concrete drain lines",
+    ],
+    applications: [
+      {
+        area: "Commercial Kitchens & Food Plant Drains",
+        targetSoilOrPurpose: "Grease traps, floor gullies & organic slime",
+        method: "Direct end-of-shift drain dosing",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PVC / Drains", "Ceramic & Porcelain", "Mild Steel"],
+    avoidSurfaces: ["Do not dose simultaneously with strong bleach/disinfectants"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Wash hands after handling; wear standard utility gloves.",
+    storageNote: "Store at ambient temperature away from direct heat.",
+    sdsUrl: null,
+  },
+  {
+    slug: "lubrasol-sp",
+    code: "72031",
+    canonicalName: "Lubrasol SP",
+    searchAliases: ["Lubrasol"],
+    categoryId: "conveyor-lubricants",
+    categoryLabel: "Conveyor Lubricants",
+    shortSummary:
+      "High-slip synthetic conveyor chain lubricant protecting PET bottles, glass, and stainless slats.",
+    activeChemistry: "Soap-Free & Silicone-Free Synthetic Conveyor Lubricant",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Prevents stress cracking on PET bottles in high-speed filling lines",
+      "Eliminates soap-scum buildup on drip trays and floor chains",
+      "Low friction coefficient lowers conveyor motor power draw",
+    ],
+    applications: [
+      {
+        area: "Beverage Bottling & Crate Conveyors",
+        targetSoilOrPurpose: "Chain friction, bottle tipping & wear",
+        method: "Automated central spray nozzle lubrication",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PET / Glass / Cans", "PVC / Drains"],
+    avoidSurfaces: ["Avoid direct contact with raw unsealed food product"],
+    packSizes: ["20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear safety glasses and gloves during drum changeovers.",
+    storageNote: "Keep drums sealed when not connected to dosing manifold.",
+    sdsUrl: null,
+  },
+  {
+    slug: "alpur-hand-clean",
+    code: "71004",
+    canonicalName: "Alpur Hand Clean",
+    searchAliases: ["Alpur Handclean", "ALPUR HANDCLEAN"],
+    categoryId: "personal-hygiene",
+    categoryLabel: "Personal Hygiene",
+    shortSummary:
+      "Fragrance-free antibacterial liquid hand soap tailored for food handling and clinical wash stations.",
+    activeChemistry: "Emollient Antibacterial Surfactant Blend",
+    applicationMode: "Undiluted Application (Ready-to-Use)",
+    keyBenefits: [
+      "Taint-free formulation safe for food processing personnel",
+      "Added skin conditioners prevent dryness during frequent washing",
+      "Compatible with wall-mounted bulk soap dispensers",
+    ],
+    applications: [
+      {
+        area: "Food Processing Entries & Healthcare Wards",
+        targetSoilOrPurpose: "Routine hygienic handwashing",
+        method: "Dispense undiluted onto wet hands, lather & rinse",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PVC / Drains"],
+    avoidSurfaces: ["For external handwashing use only"],
+    packSizes: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
+    ppeSummary: "Non-hazardous under normal handwashing use. Rinse eyes if splashed.",
+    storageNote: "Store in clean dry room away from freezing temperatures.",
+    sdsUrl: null,
+  },
+  {
+    slug: "pride-multiplus",
+    code: "71012",
+    canonicalName: "Pride Multiplus",
+    searchAliases: ["Pride Multplus", "PRIDE MULTPLUS"],
+    categoryId: "warewashing",
+    categoryLabel: "Warewashing & Kitchen",
+    shortSummary:
+      "Concentrated commercial warewashing detergent delivering spotless dishware at low cost-in-use.",
+    activeChemistry: "Concentrated Alkaline Warewashing Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Cuts grease and starch rapidly in commercial dishwashers",
+      "Prevents scale buildup on heating elements in hard water",
+      "Economical concentrated formula reduces drum change frequency",
+    ],
+    applications: [
+      {
+        area: "Hotels, Restaurants & Hospital Kitchens",
+        targetSoilOrPurpose: "Food soils on crockery, cutlery & glassware",
+        method: "Automated dishwasher dosing pump",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PET / Glass / Cans", "Ceramic & Porcelain"],
+    avoidSurfaces: ["Aluminum", "Silverware / Soft Metals"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Alkaline irritant/corrosive. Wear gloves & eye protection on hookup.",
+    storageNote: "Store upright in dry kitchen chemical bay.",
+    sdsUrl: null,
+  },
+  {
+    slug: "grisol-10",
+    code: "71018",
+    canonicalName: "Grisol 10",
+    searchAliases: ["Grisol", "GRISOL"],
+    categoryId: "warewashing",
+    categoryLabel: "Warewashing & Kitchen",
+    shortSummary:
+      "Heavy-duty degreaser for ovens, range hoods, grills, and carbonized kitchen equipment.",
+    activeChemistry: "High-Alkalinity Solvent-Assisted Degreaser",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Penetrates carbonized grease on ovens and fryer surrounds",
+      "Reduces manual scrubbing labor in commercial kitchens",
+    ],
+    applications: [
+      {
+        area: "Ovens, Grills & Extraction Canopies",
+        targetSoilOrPurpose: "Carbonized fats & baked-on cooking oils",
+        method: "Spray/brush application followed by potable rinse",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain"],
+    avoidSurfaces: ["Aluminum", "Painted Surfaces"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Corrosive. Wear chemical goggles, apron, and nitrile gloves.",
+    storageNote: "Store tightly sealed away from heat and acids.",
+    sdsUrl: null,
+  },
+  {
+    slug: "adox-destainer",
+    code: "71028",
+    canonicalName: "Adox Destainer",
+    searchAliases: ["Adox", "ADOX"],
+    categoryId: "laundry",
+    categoryLabel: "Commercial Laundry",
+    shortSummary:
+      "Color-safe oxygenated laundry destainer for hospitality bed linen and hospital textiles.",
+    activeChemistry: "Oxygenated Peroxide Fabric Destainer",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Lifts stubborn food, tea, and clinical stains without chlorine fiber damage",
+      "Safe on white and colorfast cotton and poly-cotton linen",
+    ],
+    applications: [
+      {
+        area: "Hotel & Hospital On-Premise Laundries",
+        targetSoilOrPurpose: "Organic linen stains & dullness",
+        method: "Automated or manual mainwash/bleach stage",
+      },
+    ],
+    safeSurfaces: ["PE-Cotton", "Stainless Steel"],
+    avoidSurfaces: ["Wool", "Silk", "Nylon"],
+    packSizes: ["20Ltrs", "20Kgs"],
+    ppeSummary: "Oxidizer. Wear safety goggles and gloves when handling concentrate.",
+    storageNote: "Store upright in vented container away from heat.",
+    sdsUrl: null,
+  },
+  // Category G: Process Water Treatment (First-Class Records)
+  {
+    slug: "boilerguard-bg-63",
+    code: "72041",
+    canonicalName: "Boilerguard BG 63",
+    searchAliases: ["Boilerguard 63", "BG 63"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "Multifunctional boiler water treatment protecting against scale, sludge, and dissolved oxygen pitting.",
+    activeChemistry: "Polymer Dispersant & Oxygen Scavenger Blend",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Controls calcium/magnesium scale to preserve boiler heat transfer efficiency",
+      "Scavenges dissolved oxygen to stop pitting corrosion in boiler tubes",
+      "Maintains clean suspended sludge for efficient bottom blowdown",
+    ],
+    applications: [
+      {
+        area: "Industrial Steam & Hot-Water Boilers",
+        targetSoilOrPurpose: "Scale inhibition & oxygen corrosion control",
+        method: "Proportional dosing to boiler feedwater tank after water analysis",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Not for direct potable drinking water without engineer approval"],
+    packSizes: ["Custom Dosage Program", "20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear eye protection and chemical gloves during feed-tank dosing.",
+    storageNote: "Store cool and shaded; consult Elab water engineer for dosage control.",
+    sdsUrl: null,
+  },
+  {
+    slug: "boilerguard-bg-72",
+    code: "72042",
+    canonicalName: "Boilerguard BG 72",
+    searchAliases: ["Boilerguard 72", "BG 72"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "High-pressure boiler internal treatment formulated for hardness sequestration and alkalinity control.",
+    activeChemistry: "Phosphate / Polymer Boiler Conditioning Treatment",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Prevents hard-scale crystallization on high-heat-flux boiler surfaces",
+      "Tailored to raw and softened feedwater profiles",
+    ],
+    applications: [
+      {
+        area: "Medium & High-Pressure Steam Boilers",
+        targetSoilOrPurpose: "Hardness control & internal boiler conditioning",
+        method: "Continuous dosing regulated by weekly boiler water testing",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Aluminum"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Wear goggles and nitrile gloves when connecting dosing pumps.",
+    storageNote: "Keep drum sealed; store indoors away from frost.",
+    sdsUrl: null,
+  },
+  {
+    slug: "steamguard-301",
+    code: "72043",
+    canonicalName: "Steamguard 301",
+    searchAliases: ["Steamguard"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "Volatile neutralizing amine protecting steam condensate return lines from carbonic acid corrosion.",
+    activeChemistry: "Neutralizing Condensate Amine",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Neutralizes corrosive carbonic acid throughout steam distribution & return lines",
+      "Reduces iron pickup and extends heat-exchanger life",
+    ],
+    applications: [
+      {
+        area: "Steam Headers & Condensate Return Piping",
+        targetSoilOrPurpose: "Low-pH carbonic acid corrosion protection",
+        method: "Feedwater or steam header dosing per condensate pH target",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Avoid overdosing near copper alloys without Lab audit"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Use chemical goggles, gloves, and adequate ventilation.",
+    storageNote: "Store in tightly sealed drums away from oxidizers.",
+    sdsUrl: null,
+  },
+  {
+    slug: "alkaboast-825",
+    code: "72044",
+    canonicalName: "Alkaboast 825",
+    searchAliases: ["Alkaboast"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "Alkalinity booster maintaining optimal boiler water pH to passivate steel and prevent silica scale.",
+    activeChemistry: "Concentrated Boiler Alkalinity Builder",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Maintains protective alkaline passivating film on boiler steel",
+      "Keeps silica soluble during boiler concentration cycles",
+    ],
+    applications: [
+      {
+        area: "Low-Alkalinity Boiler Feedwater Systems",
+        targetSoilOrPurpose: "pH & P/M-alkalinity correction",
+        method: "Dosed into feedwater tank based on Elab titration schedule",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Aluminum", "Zinc"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Corrosive alkali. Wear goggles, face shield, and chemical gloves.",
+    storageNote: "Store segregated from acids.",
+    sdsUrl: null,
+  },
+  {
+    slug: "coltreat-eccpa",
+    code: "72045",
+    canonicalName: "Coltreat ECCPA",
+    searchAliases: ["Coltreat"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "Cooling tower scale and corrosion inhibitor preserving condenser heat-exchange efficiency.",
+    activeChemistry: "Phosphonate / Azole Scale & Multi-Metal Corrosion Inhibitor",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Inhibits calcium carbonate scale in recirculating cooling circuits",
+      "Protects mild steel, copper, and stainless condenser bundles",
+    ],
+    applications: [
+      {
+        area: "Evaporative Cooling Towers & Chillers",
+        targetSoilOrPurpose: "Scale & corrosion control at higher cycles of concentration",
+        method: "Continuous metered dosing into cooling sump",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel", "PVC / Drains"],
+    avoidSurfaces: ["Do not discharge untreated concentrated bleed directly to storm drains"],
+    packSizes: ["Custom Dosage Program", "20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear safety glasses and protective gloves.",
+    storageNote: "Keep sealed in shaded storage area.",
+    sdsUrl: null,
+  },
+  {
+    slug: "biotreat-ct-507",
+    code: "72046",
+    canonicalName: "Biotreat CT 507",
+    searchAliases: ["Biotreat 507", "Biotreat CT"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "Non-oxidizing cooling water biocide targeting algae, slime-forming bacteria, and biofilm.",
+    activeChemistry: "Broad-Spectrum Non-Oxidizing Industrial Biocide",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Penetrates and disperses microbiological slime and algae mats",
+      "Alternates cleanly with Biotreat QT to prevent microbial resistance",
+    ],
+    applications: [
+      {
+        area: "Cooling Towers, Condensers & Process Water Sumps",
+        targetSoilOrPurpose: "Biofouling, algae & bacterial control",
+        method: "Shock-dosed on scheduled rotation",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel", "PVC / Drains"],
+    avoidSurfaces: ["Keep clear of effluent biology ponds without neutralization"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Corrosive biocide. Wear goggles, chemical gloves, and protective apron.",
+    storageNote: "Store locked and clearly labeled in cool chemical store.",
+    sdsUrl: null,
+  },
+  {
+    slug: "biotreat-qt",
+    code: "72047",
+    canonicalName: "Biotreat QT",
+    searchAliases: ["Biotreat"],
+    categoryId: "water-treatment",
+    categoryLabel: "Process Water Treatment",
+    shortSummary:
+      "Quaternary ammonium cooling tower biocide and biodispersant for routine biofilm control.",
+    activeChemistry: "Cationic Quaternary Ammonium Biocide",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Breaks surface tension to strip algae and slime from cooling fill",
+      "Paired with Biotreat CT 507 in dual-biocide rotation programs",
+    ],
+    applications: [
+      {
+        area: "Industrial Cooling Towers & Air Washers",
+        targetSoilOrPurpose: "Algae, slime & microbiological fouling",
+        method: "Alternating shock dose per Elab water program",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel", "PVC / Drains"],
+    avoidSurfaces: ["Toxic to aquatic life; follow plant effluent SOP"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Wear splash goggles and nitrile gloves during handling.",
+    storageNote: "Keep upright and sealed out of direct sun.",
+    sdsUrl: null,
+  },
+  {
+    slug: "adox-19",
+    code: "ADOX-19",
+    canonicalName: "Adox 19",
+    searchAliases: ["Adox-19"],
+    categoryId: "foam-cop",
+    categoryLabel: "Foam Cleaning (COP)",
+    shortSummary:
+      "Corrosion-inhibited alkaline foam cleaning detergent for daily use in Food, Beverage, Poultry, and Dairy industries.",
+    activeChemistry: "Corrosion-Inhibited Alkaline Foam Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Excellent removal of fat, grease, and protein residue",
+      "Dense, clinging foam with built-in scale control",
+      "Economical in-use across tanks, conveyors, floors, and walls",
+    ],
+    applications: [
+      {
+        area: "Exteriors of Tanks, Fillers, Conveyors & Walls",
+        targetSoilOrPurpose: "Fat, grease & protein residues",
+        method: "Rinse surfaces, apply Adox-19 manually or via foaming unit (5–10 mins at 55°C)",
+      },
+    ],
+    verifiedDosingSpecs: [
+      { application: "Light soil", ratioOrRange: "2.5% v/v", notes: "5–10 mins at 55°C" },
+      { application: "Medium soil", ratioOrRange: "5.0% v/v", notes: "5–10 mins at 55°C" },
+      { application: "Heavy soiling", ratioOrRange: "8.0% v/v", notes: "5–10 mins at 55°C" },
+    ],
+    productSpecs: {
+      appearance: "Brown liquid",
+      solubility: "Miscible in water (20°C)",
+      density: "1.25 – 1.35 g/cm³ (20°C)",
+      ph: "12.2 – 12.8 (1% Sol. at 20°C)",
+    },
+    firstAid: {
+      external: "Immediately flush skin with plenty of cool running water for at least 5 minutes.",
+      eyes: "Flush with plenty of cool running water for at least 5 minutes holding eyelids apart. Seek medical attention immediately.",
+      internal: "If swallowed, do not induce vomiting. Rinse mouth and seek medical attention.",
+    },
+    safeSurfaces: ["Stainless Steel"],
+    avoidSurfaces: ["Aluminium", "Galvanised Steel"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Highly alkaline. Wear goggles/face shield, rubber gloves, rubber boots, and plastic apron or overall.",
+    storageNote: "Store upright in original sealed container away from strong acids.",
+    sdsUrl: null,
+    tdsPdfUrl: null, // Drop PDF at /public/docs/tds/adox-19.pdf when ready
+  },
+];
+
+export const PRODUCTS: ProductFactSheet[] = RAW_PRODUCTS.map((p) =>
+  ProductFactSheetSchema.parse(p)
+);
+
+export function getProductBySlug(slug: string): ProductFactSheet | undefined {
+  return PRODUCTS.find((p) => p.slug === slug);
+}

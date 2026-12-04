@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#FFFFFF"/>
+  <!-- Top blue bracket -->
+  <path d="M5 5 H27 V11 H21 V9 H11 V13 H5 Z" fill="#165B9C"/>
+  <!-- Center red bar -->
+  <rect x="13" y="14" width="11" height="4" fill="#C81E2B"/>
+  <!-- Bottom blue bracket -->
+  <path d="M5 19 H11 V23 H21 V21 H27 V27 H5 Z" fill="#165B9C"/>
+</svg>
