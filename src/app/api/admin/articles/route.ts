@@ -8,26 +8,77 @@ import {
   upsertArticle,
 } from "@/features/admin/auth-store";
 import {
+  canActorMutateArticle,
   isAllowedSocialEmbedUrl,
+  isSafeMediaUrl,
   validateArticleForPublish,
   type EditorialArticle,
 } from "@/features/admin/editorial";
-import { canTransitionArticleStatus, hasCapability } from "@/features/admin/rbac";
+import { hasCapability } from "@/features/admin/rbac";
+
+const ArticleBlockSchema = z.discriminatedUnion("type", [
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("richtext"),
+    heading: z.string().max(240).optional(),
+    body: z.string().max(20000),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("image"),
+    url: z.string().trim().refine(isSafeMediaUrl, {
+      message: "Inline image URL must start with / or https://.",
+    }),
+    caption: z.string().max(300),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("social"),
+    platform: z.enum(["x", "youtube", "facebook"]),
+    url: z.string().trim().refine(isAllowedSocialEmbedUrl, {
+      message: "Embed URL must be HTTPS from YouTube, X, or Facebook.",
+    }),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("whatsapp"),
+    ctaLabel: z.string().trim().min(1).max(160),
+    prefilledMessage: z.string().max(500),
+    phoneNumber: z.string().trim().min(7).max(20),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("product"),
+    productSlug: z.string().trim().min(1).max(120),
+  }),
+]);
 
 const ArticleInputSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(3),
-  slug: z.string().trim().min(2),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .regex(/^[a-z0-9-]+$/, "Slug may only contain lowercase letters, numbers, and hyphens."),
   excerpt: z.string().trim().max(180),
   heroImageUrl: z.string().trim(),
   categorySlug: z.string().trim(),
-  tags: z.array(z.string()),
-  relatedProductSlugs: z.array(z.string()).default([]),
-  blocks: z.array(z.any()),
+  tags: z.array(z.string().trim()).transform((items) => items.filter(Boolean)),
+  relatedProductSlugs: z.array(z.string().trim()).default([]),
+  blocks: z.array(ArticleBlockSchema),
   status: z.enum(["draft", "pending_approval", "published"]),
   isFeatured: z.boolean().default(false),
   featuredForMenu: z.boolean().default(false),
 });
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session || !hasCapability(session, "articles:write")) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+  return NextResponse.json({ ok: true, articles: listAllArticles() });
+}
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
@@ -45,29 +96,27 @@ export async function POST(request: Request) {
       );
     }
 
-    // Invariant I1: Server enforces editorial authorization
-    if (!canTransitionArticleStatus(session, parsed.data.status)) {
+    const existing = listAllArticles().find((a) => a.id === parsed.data.id);
+
+    // Invariant I1 (Extended): Enforce role, ownership, and published-lock rules
+    const authCheck = canActorMutateArticle(
+      session,
+      session.email,
+      existing,
+      parsed.data.status
+    );
+    if (!authCheck.ok) {
+      return NextResponse.json({ ok: false, error: authCheck.reason }, { status: 403 });
+    }
+
+    if (parsed.data.heroImageUrl && !isSafeMediaUrl(parsed.data.heroImageUrl)) {
       return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Your Staff Writer mode requires Super Admin approval before publishing live.",
-        },
-        { status: 403 }
+        { ok: false, error: "Hero image URL must start with / or https://." },
+        { status: 400 }
       );
     }
 
-    // Validate social embed URLs (Property 3)
-    for (const blk of parsed.data.blocks) {
-      if (blk?.type === "social" && !isAllowedSocialEmbedUrl(String(blk.url ?? ""))) {
-        return NextResponse.json(
-          { ok: false, error: "Embed URL must be HTTPS from YouTube, X, or Facebook." },
-          { status: 400 }
-        );
-      }
-    }
-
-    // Invariant I2: Required Hero Image + Category + Tags on publish
+    // Invariant I2: Required safe Hero Image + Category + >= 1 non-empty tag on publish
     if (parsed.data.status === "published") {
       const validationErr = validateArticleForPublish(parsed.data);
       if (validationErr) {
@@ -76,7 +125,6 @@ export async function POST(request: Request) {
     }
 
     const canFeature = hasCapability(session, "articles:feature");
-    const existing = listAllArticles().find((a) => a.id === parsed.data.id);
 
     const payload: EditorialArticle = {
       ...parsed.data,
@@ -121,7 +169,9 @@ export async function POST(request: Request) {
       shouldBroadcastSocial,
       articles: listAllArticles(),
     });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Unable to save article." }, { status: 500 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unable to save article.";
+    const status = message.includes("already exists") ? 409 : 500;
+    return NextResponse.json({ ok: false, error: message }, { status });
   }
 }

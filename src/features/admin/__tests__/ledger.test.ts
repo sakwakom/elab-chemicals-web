@@ -1,10 +1,14 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { ProductFactSheet } from "../../catalog/schema";
 import {
   applyIdempotentSocialPublish,
+  canActorMutateArticle,
   countTrendingViews,
+  getSidebarProductsForArticle,
   getSimilarArticles,
   isAllowedSocialEmbedUrl,
+  isSafeMediaUrl,
   SIXTY_DAYS_MS,
   validateArticleForPublish,
   type EditorialArticle,
@@ -15,6 +19,7 @@ import {
   DEFAULT_STAFF_PERMISSIONS,
   hasCapability,
   SUPER_ADMIN_PERMISSIONS,
+  type ArticleStatus,
   type RbacActor,
 } from "../rbac";
 
@@ -119,13 +124,65 @@ describe("Editorial & RBAC Property-Based Invariants (fast-check)", () => {
     );
   });
 
-  it("Property 2 (I2 & I3): Self-exclusion, max 3 similar articles, and publish completeness", () => {
+  it("Property 1b (I1 Ownership & Live Lock): Staff writers cannot overwrite others or unpublish live guides", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<"super_admin" | "staff">("super_admin", "staff"),
+        fc.constantFrom<"requires_approval" | "direct_publish">(
+          "requires_approval",
+          "direct_publish"
+        ),
+        fc.constantFrom("alice@elab.com", "bob@elab.com"),
+        fc.constantFrom("alice@elab.com", "bob@elab.com"),
+        fc.constantFrom<ArticleStatus>("draft", "pending_approval", "published"),
+        fc.constantFrom<ArticleStatus>("draft", "pending_approval", "published"),
+        (role, writerPublishMode, actorEmail, ownerEmail, existingStatus, targetStatus) => {
+          const actor: RbacActor = {
+            role,
+            status: "ACTIVE",
+            permissions:
+              role === "super_admin"
+                ? SUPER_ADMIN_PERMISSIONS
+                : { ...DEFAULT_STAFF_PERMISSIONS, isArticleWriter: true, writerPublishMode },
+          };
+
+          const result = canActorMutateArticle(
+            actor,
+            actorEmail,
+            { authorEmail: ownerEmail, status: existingStatus },
+            targetStatus
+          );
+
+          if (role === "super_admin") {
+            expect(result.ok).toBe(true);
+            return;
+          }
+
+          if (actorEmail !== ownerEmail) {
+            expect(result.ok).toBe(false);
+            return;
+          }
+
+          if (
+            writerPublishMode === "requires_approval" &&
+            (existingStatus === "published" || targetStatus === "published")
+          ) {
+            expect(result.ok).toBe(false);
+          } else {
+            expect(result.ok).toBe(true);
+          }
+        }
+      )
+    );
+  });
+
+  it("Property 2 (I2 & I3): Self-exclusion, max 3 similar articles, max 4 sidebar products", () => {
     const sample: EditorialArticle = {
       id: "a1",
       title: "Test",
       slug: "test",
       excerpt: "Short",
-      heroImageUrl: "/img.jpg",
+      heroImageUrl: "/images/elab-logo.jpg",
       categorySlug: "cip-sip-sanitizers",
       tags: ["dairy", "biofilm"],
       relatedProductSlugs: [],
@@ -141,26 +198,87 @@ describe("Editorial & RBAC Property-Based Invariants (fast-check)", () => {
       viewCountTotal: 0,
     };
 
+    const sampleProduct: ProductFactSheet = {
+      slug: "p0",
+      code: "72000",
+      canonicalName: "Product 0",
+      searchAliases: [],
+      categoryId: "cip-sip-sanitizers",
+      categoryLabel: "CIP & SIP Sanitizers",
+      tags: ["dairy"],
+      shortSummary: "Summary",
+      activeChemistry: "Alkaline",
+      applicationMode: "Concentrate (On-Site Dosing Validation)",
+      keyBenefits: ["Clean"],
+      applications: [],
+      safeSurfaces: ["Stainless Steel"],
+      avoidSurfaces: [],
+      packSizes: ["20Ltrs"],
+      ppeSummary: "Gloves",
+      storageNote: "Cool",
+      sdsUrl: null,
+    };
+
+    fc.assert(
+      fc.property(fc.integer({ min: -5, max: 25 }), (fuzzedLimit) => {
+        const pool = Array.from({ length: 12 }, (_, idx) => ({
+          ...sample,
+          id: idx === 0 ? "a1" : `a${idx + 1}`,
+          slug: `s${idx}`,
+          tags: idx % 2 === 0 ? ["dairy"] : ["brewery"],
+        }));
+        const similar = getSimilarArticles(sample, pool, fuzzedLimit);
+        expect(similar.length).toBeLessThanOrEqual(3);
+        expect(similar.some((x) => x.id === sample.id)).toBe(false);
+
+        const productPool = Array.from({ length: 10 }, (_, idx) => ({
+          ...sampleProduct,
+          slug: `p-${idx}`,
+          code: `7200${idx}`,
+        }));
+        const sidebar = getSidebarProductsForArticle(sample, productPool, fuzzedLimit);
+        expect(sidebar.length).toBeLessThanOrEqual(4);
+      })
+    );
+  });
+
+  it("Property 2b (I2 Media & Tag Safety): Rejects unsafe heroImageUrl and whitespace-only tags", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(
+          "",
+          "   ",
+          "javascript:alert(1)",
+          "data:text/html,<script>alert(1)</script>",
+          "http://insecure.example.com/img.png",
+          "//evil.example.com/img.png"
+        ),
+        (badUrl) => {
+          expect(isSafeMediaUrl(badUrl)).toBe(false);
+          expect(
+            validateArticleForPublish({
+              title: "Valid Title",
+              heroImageUrl: badUrl,
+              categorySlug: "cip-sip-sanitizers",
+              tags: ["dairy"],
+              excerpt: "Valid excerpt",
+            })
+          ).not.toBeNull();
+        }
+      )
+    );
+
+    expect(isSafeMediaUrl("/images/elab-logo.jpg")).toBe(true);
+    expect(isSafeMediaUrl("https://elabchemicals.com/images/hero.webp")).toBe(true);
     expect(
       validateArticleForPublish({
-        title: "Ok",
-        heroImageUrl: "",
+        title: "Valid Title",
+        heroImageUrl: "/images/elab-logo.jpg",
         categorySlug: "cip-sip-sanitizers",
-        tags: ["dairy"],
-        excerpt: "x",
+        tags: ["", "   "],
+        excerpt: "Valid excerpt",
       })
     ).not.toBeNull();
-
-    const pool = Array.from({ length: 10 }, (_, idx) => ({
-      ...sample,
-      id: idx === 0 ? "a1" : `a${idx + 1}`,
-      slug: `s${idx}`,
-      tags: idx % 2 === 0 ? ["dairy"] : ["brewery"],
-    }));
-
-    const similar = getSimilarArticles(sample, pool, 3);
-    expect(similar.length).toBeLessThanOrEqual(3);
-    expect(similar.some((x) => x.id === sample.id)).toBe(false);
   });
 
   it("Property 3: Embed sanitizer only permits HTTPS YouTube/X/Facebook origins", () => {

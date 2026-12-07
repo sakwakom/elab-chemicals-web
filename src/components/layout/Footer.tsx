@@ -1,13 +1,35 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
+import type { SiteConfig } from "@/features/admin/auth-store";
 import { BrandLogo } from "../ui/BrandLogo";
 import { CurrentYear } from "@/components/ui/CurrentYear";
 
+interface FooterProps {
+  siteConfig?: SiteConfig;
+}
 
-export function Footer() {
+export function Footer({ siteConfig }: FooterProps) {
+  const primaryPhone = siteConfig?.primaryPhone ?? "+254 (0) 705 789 408";
+  const primaryEmail = siteConfig?.primaryEmail ?? "info@elabchemicals.com";
+  const phoneHref = `tel:${primaryPhone.replace(/[^\d+]/g, "")}`;
+
+  const branches =
+    siteConfig && siteConfig.branches.length > 0
+      ? siteConfig.branches
+      : [
+          {
+            id: "thika-hq",
+            name: "Thika Head Office & Lab",
+            address: "Kenyatta Avenue, Munene Area, P.O. Box 1068 - 01000",
+            city: "Thika, Kenya",
+            phone: primaryPhone,
+            email: primaryEmail,
+          },
+        ];
+
   return (
-    <footer className="no-print bg-[var(--color-brand-navy)] text-white">
-      <div className="mx-auto grid max-w-[1440px] gap-8 px-6 py-12 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
+    <footer className="no-print bg-(--color-brand-navy) text-white">
+      <div className="mx-auto grid max-w-360 gap-8 px-6 py-12 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
         {/* Column 1: Brand */}
         <div>
           <BrandLogo variant="dark" />
@@ -16,7 +38,7 @@ export function Footer() {
             CIP/SIP sanitation, and process water treatment solutions.
           </p>
           <p className="mt-6 text-xs text-[#93c5fd]">
-           © <CurrentYear /> Elab Chemicals Ltd.
+            © <CurrentYear /> Elab Chemicals Ltd.
           </p>
         </div>
 
@@ -27,57 +49,90 @@ export function Footer() {
           </h3>
           <ul className="mt-4 space-y-2.5 text-sm text-[#e6f0fa]">
             <li>
-              <Link href="/products?category=personal-hygiene" className="hover:underline">
+              <Link
+                href="/products?category=personal-hygiene"
+                data-hint="Browse personal hygiene and housekeeping"
+                className="hover:underline"
+              >
                 Personal Hygiene &amp; Housekeeping
               </Link>
             </li>
             <li>
-              <Link href="/products?category=cip-sip-sanitizers" className="hover:underline">
+              <Link
+                href="/products?category=cip-sip-sanitizers"
+                data-hint="Browse CIP and SIP sanitizers"
+                className="hover:underline"
+              >
                 CIP &amp; SIP Sanitizers
               </Link>
             </li>
             <li>
-              <Link href="/products?category=conveyor-lubricants" className="hover:underline">
+              <Link
+                href="/products?category=conveyor-lubricants"
+                data-hint="Browse conveyor chain lubricants"
+                className="hover:underline"
+              >
                 Conveyor Lubricants
               </Link>
             </li>
             <li>
-              <Link href="/products?category=process-water-treatment" className="hover:underline">
+              <Link
+                href="/products?category=process-water-treatment"
+                data-hint="Browse boiler and cooling water chemicals"
+                className="hover:underline"
+              >
                 Process Water Treatment
               </Link>
             </li>
             <li>
-              <Link href="/about#code-of-conduct" className="hover:underline">
+              <Link
+                href="/about#code-of-conduct"
+                data-hint="Read Elab Code of Conduct"
+                className="hover:underline"
+              >
                 Code of Conduct
               </Link>
             </li>
           </ul>
         </div>
 
-        {/* Column 3: Head Office */}
+        {/* Column 3: Branches & Contact */}
         <div>
           <h3 className="text-sm font-bold tracking-wider uppercase">
-            Head Office &amp; Contact
+            Branches &amp; Contact
           </h3>
           <ul className="mt-4 space-y-3 text-sm text-[#e6f0fa]">
-            <li className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                Kenyatta Avenue, Munene Area
-                <br />
-                P.O. Box 1068 - 01000, Thika, Kenya
-              </span>
-            </li>
+            {branches.map((branch) => (
+              <li key={branch.id} className="flex items-start gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold text-white">
+                    {branch.name}
+                  </strong>
+                  <br />
+                  {branch.address}
+                  {branch.city ? `, ${branch.city}` : ""}
+                </span>
+              </li>
+            ))}
             <li className="flex items-center gap-2 tabular-nums">
               <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <a href="tel:+254705789408" className="font-semibold text-white hover:underline">
-                +254 (0) 705 789 408
+              <a
+                href={phoneHref}
+                data-hint="Call Elab Chemicals Kenya"
+                className="font-semibold text-white hover:underline"
+              >
+                {primaryPhone}
               </a>
             </li>
             <li className="flex items-center gap-2">
               <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <a href="mailto:info@elabchemicals.com" className="hover:underline">
-                info@elabchemicals.com
+              <a
+                href={`mailto:${primaryEmail}`}
+                data-hint="Email Elab Chemicals support"
+                className="hover:underline"
+              >
+                {primaryEmail}
               </a>
             </li>
           </ul>
@@ -92,7 +147,8 @@ export function Footer() {
             href="https://maps.google.com/?q=Elab+Chemicals+Ltd+Thika+Kenya"
             target="_blank"
             rel="noopener noreferrer"
-            className="relative mt-4 flex h-36 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--color-brand-blue)] bg-[#e6f0fa] text-[var(--color-brand-navy)] transition-opacity hover:opacity-95"
+            data-hint="Open Elab Thika location map"
+            className="relative mt-4 flex h-36 items-center justify-center overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#e6f0fa] text-(--color-brand-navy) transition-opacity hover:opacity-95"
           >
             <div
               className="absolute inset-0 opacity-35"
@@ -102,7 +158,7 @@ export function Footer() {
                 backgroundSize: "32px 32px",
               }}
             />
-            <span className="relative flex items-center gap-2 rounded-[6px] bg-[var(--color-brand-navy)] px-3 py-1.5 text-xs font-semibold text-white shadow">
+            <span className="relative flex items-center gap-2 rounded-md bg-(--color-brand-navy) px-3 py-1.5 text-xs font-semibold text-white shadow">
               <span className="relative flex h-3 w-3">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-80" />
                 <span className="relative inline-flex h-3 w-3 rounded-full bg-[#c81e2b]" />

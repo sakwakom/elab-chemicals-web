@@ -1,50 +1,109 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { ArrowRight } from "lucide-react";
 import { CategoryCarousel } from "@/components/home/CategoryCarousel";
 import { HeroSlider } from "@/components/home/HeroSlider";
-import { BLOG_POSTS, WHY_CHOOSE_ELAB } from "@/components/home/home-data";
+import { WHY_CHOOSE_ELAB } from "@/components/home/home-data";
+import {
+  getServerNowMs,
+  getSiteConfig,
+  listAllArticles,
+  listArticleViews,
+} from "@/features/admin/auth-store";
+import { getTrendingArticles } from "@/features/admin/editorial";
 
-export default function HomePage() {
-  const blogEnabled = true;
+const MONTHS_UPPER = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+];
+
+function formatMonthYear(iso: string | null): string {
+  if (!iso) return "GUIDE";
+  const match = /^(\d{4})-(\d{2})/.exec(iso);
+  if (!match) return "GUIDE";
+  const month = MONTHS_UPPER[Number(match[2]) - 1] ?? match[2];
+  return `${month} ${match[1]}`;
+}
+
+async function HomePageContent() {
+  await connection();
+
+  const cookieStore = await cookies();
+  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
+
+  const siteConfig = getSiteConfig();
+  const categoryNames = new Map(
+    siteConfig.categories.map((c) => [c.slug, c.name.toUpperCase()])
+  );
+
+  const published = listAllArticles()
+    .filter((a) => a.status === "published")
+    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
+
+  const featuredArticle =
+    published.find((a) => a.isFeatured) ?? published[0] ?? null;
+
+  const recentArticles = published
+    .filter((a) => a.id !== featuredArticle?.id && !a.isFeatured)
+    .slice(0, 2);
+
+  const trendingEntries = getTrendingArticles(
+    published,
+    listArticleViews(),
+    getServerNowMs(),
+    3
+  );
 
   return (
     <div>
-      {/* 1. Unobstructed Hero Slider */}
-      <HeroSlider />
+      {/* 1. Dynamic Hero Slider */}
+      <HeroSlider
+        heroHeadline={siteConfig.heroHeadline}
+        heroSubheadline={siteConfig.heroSubheadline}
+      />
 
       {/* 2. Modernized About Elab Split Section */}
-      <section className="mx-auto grid max-w-[1440px] items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
+      <section className="mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div className="lg:col-span-5">
-          <div className="flex h-60 flex-col items-center justify-center rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6 text-center">
-            <span className="rounded-[6px] bg-[var(--color-brand-navy)] px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
+          <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-(--color-border) bg-(--color-surface-alt) p-6 text-center">
+            <span className="rounded-md bg-(--color-brand-navy) px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
               THIKA PLANT &amp; QUALITY LAB
             </span>
-            <p className="mt-4 text-base font-bold text-[var(--color-brand-navy)]">
+            <p className="mt-4 text-base font-bold text-(--color-brand-navy)">
               Serving East African Food, Hospitality &amp; Healthcare Since 1995
             </p>
-            <p className="mt-1 text-sm text-[var(--color-muted)]">
+            <p className="mt-1 text-sm text-(--color-muted)">
               In-house titration, formulation &amp; hygiene compliance testing
             </p>
           </div>
         </div>
 
         <div className="lg:col-span-7">
-          <p className="text-xs font-bold tracking-wider text-[var(--color-brand-blue)] uppercase">
+          <p className="text-xs font-bold tracking-wider text-(--color-brand-blue) uppercase">
             WHO WE ARE
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-[var(--color-text)]">
+          <h2 className="mt-2 text-2xl font-bold text-(--color-text)">
             Precision Chemistry &amp; Infection Control Since 1995
           </h2>
-          <p className="mt-3 text-base text-[var(--color-muted)]">
-            Elab Chemicals Ltd partners with food &amp; beverage processors, dairy
-            plants, hospitals, and institutions across Kenya through the{" "}
-            <strong className="font-semibold text-[var(--color-text)]">3Es</strong>:
-            Effective formulations, Economical cost-in-use, and Environmentally
-            friendly processes.
+          <p className="mt-3 text-base text-(--color-muted)">
+            {siteConfig.aboutStory}
           </p>
           <Link
             href="/about"
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 text-base font-bold text-[var(--color-primary)] hover:underline"
+            data-hint="Read Elab story and Code of Conduct"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 text-base font-bold text-(--color-primary) hover:underline"
           >
             Read the Elab Story
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -56,20 +115,21 @@ export default function HomePage() {
       <CategoryCarousel />
 
       {/* 4. Why Choose Elab Split Bento Grid */}
-      <section className="mx-auto grid max-w-[1440px] items-start gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
+      <section className="mx-auto grid max-w-360 items-start gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div className="lg:col-span-4">
-          <h2 className="text-2xl font-bold text-[var(--color-text)]">
+          <h2 className="text-2xl font-bold text-(--color-text)">
             Precision Chemistry.
             <br />
             Measurable Savings.
           </h2>
-          <p className="mt-3 text-sm text-[var(--color-muted)]">
+          <p className="mt-3 text-sm text-(--color-muted)">
             On-site engineering support, optimal water-to-product ratios, and
             SLA-backed hygiene programs tailored to your plant.
           </p>
           <Link
             href="/about"
-            className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[var(--color-brand-blue)] px-4 text-sm font-semibold text-[var(--color-brand-blue)] hover:bg-[var(--color-nav-active-bg)]"
+            data-hint="Explore Elab approach and principles"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-md border border-(--color-brand-blue) px-4 text-sm font-semibold text-(--color-brand-blue) hover:bg-(--color-nav-active-bg)"
           >
             Explore Our Approach
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -80,16 +140,16 @@ export default function HomePage() {
           {WHY_CHOOSE_ELAB.map((item) => (
             <div
               key={item.title}
-              className="flex items-start gap-4 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
+              className="flex items-start gap-4 rounded-xl border border-(--color-border) bg-(--color-surface) p-5"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] bg-[var(--color-nav-active-bg)] font-mono text-sm font-bold text-[var(--color-brand-blue)]">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-(--color-nav-active-bg) font-mono text-sm font-bold text-(--color-brand-blue)">
                 {item.tag}
               </span>
               <div>
-                <h3 className="text-base font-bold text-[var(--color-text)]">
+                <h3 className="text-base font-bold text-(--color-text)">
                   {item.title}
                 </h3>
-                <p className="mt-1 text-sm text-[var(--color-muted)]">
+                <p className="mt-1 text-sm text-(--color-muted)">
                   {item.description}
                 </p>
               </div>
@@ -99,8 +159,8 @@ export default function HomePage() {
       </section>
 
       {/* 5. Get Expert Consultancy Banner */}
-      <section className="bg-[var(--color-eco)] text-white">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-8 lg:px-8">
+      <section className="bg-(--color-eco) text-white">
+        <div className="mx-auto flex max-w-360 flex-wrap items-center justify-between gap-4 px-6 py-8 lg:px-8">
           <div>
             <h2 className="text-2xl font-bold">
               Get Expert Chemical &amp; Water Consultancy
@@ -112,7 +172,8 @@ export default function HomePage() {
           </div>
           <Link
             href="/contact?topic=audit"
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-[6px] bg-white px-6 text-base font-bold text-[var(--color-eco)] transition-opacity hover:opacity-95"
+            data-hint="Book a chemical or water audit"
+            className="inline-flex min-h-12 items-center gap-2 rounded-md bg-white px-6 text-base font-bold text-(--color-eco) transition-opacity hover:opacity-95"
           >
             Book an On-Site Audit
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -120,17 +181,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. Conditional Latest From Us Blog Section */}
-      {blogEnabled && (
-        <section className="bg-[var(--color-surface)] py-12">
-          <div className="mx-auto max-w-[1440px] px-6 lg:px-8">
+      {/* 6. Conditional Live "Latest From Us" Blog Section */}
+      {blogEnabled && published.length > 0 && (
+        <section className="bg-(--color-surface) py-12">
+          <div className="mx-auto max-w-360 px-6 lg:px-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 className="text-2xl font-bold text-[var(--color-text)]">
+              <h2 className="text-2xl font-bold text-(--color-text)">
                 Latest From Us
               </h2>
               <Link
                 href="/blog"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[var(--color-border)] bg-white px-4 text-sm font-semibold text-[var(--color-brand-navy)] hover:border-[var(--color-brand-blue)]"
+                data-hint="View all technical hygiene articles"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-(--color-border) bg-white px-4 text-sm font-semibold text-(--color-brand-navy) hover:border-(--color-brand-blue)"
               >
                 See All News
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -138,60 +200,73 @@ export default function HomePage() {
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-12">
-              {/* Featured */}
-              <article className="flex flex-col justify-between rounded-[12px] border border-[var(--color-border)] bg-white p-5 lg:col-span-5">
-                <div>
-                  <span className="text-xs font-bold tracking-wider text-[var(--color-eco)] uppercase">
-                    {BLOG_POSTS.featured.tag}
-                  </span>
-                  <h3 className="mt-2 text-base font-bold text-[var(--color-text)]">
-                    {BLOG_POSTS.featured.title}
-                  </h3>
-                  <p className="mt-2 text-sm text-[var(--color-muted)]">
-                    {BLOG_POSTS.featured.excerpt}
-                  </p>
-                </div>
-                <Link
-                  href={BLOG_POSTS.featured.href}
-                  className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-[var(--color-brand-blue)]"
-                >
-                  Read Article
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </article>
-
-              {/* Recent */}
-              <div className="space-y-4 lg:col-span-4">
-                {BLOG_POSTS.recent.map((post) => (
+              {/* Left Card: Featured */}
+              {featuredArticle && (
+                <article className="flex flex-col justify-between rounded-xl border border-(--color-border) bg-white p-5 lg:col-span-5">
+                  <div>
+                    <span className="text-xs font-bold tracking-wider text-(--color-eco) uppercase">
+                      FEATURED · {formatMonthYear(featuredArticle.publishedAt)}
+                    </span>
+                    <h3 className="mt-2 text-base font-bold text-(--color-text)">
+                      {featuredArticle.title}
+                    </h3>
+                    <p className="mt-2 text-sm text-(--color-muted)">
+                      {featuredArticle.excerpt}
+                    </p>
+                  </div>
                   <Link
-                    key={post.href}
-                    href={post.href}
-                    className="block rounded-[12px] border border-[var(--color-border)] bg-white p-4 hover:border-[var(--color-brand-blue)]"
+                    href={`/news/${featuredArticle.slug}`}
+                    data-hint="Read featured technical guide"
+                    className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-(--color-brand-blue)"
                   >
-                    <p className="text-xs font-semibold text-[var(--color-muted)]">
-                      {post.meta}
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-[var(--color-text)]">
-                      {post.title}
-                    </p>
+                    Read Article
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
-                ))}
+                </article>
+              )}
+
+              {/* Center Stack: 2 Latest */}
+              <div className="space-y-4 lg:col-span-4">
+                {recentArticles.map((post) => {
+                  const catLabel =
+                    categoryNames.get(post.categorySlug) ??
+                    post.categorySlug.toUpperCase();
+                  return (
+                    <Link
+                      key={post.id}
+                      href={`/news/${post.slug}`}
+                      data-hint="Read recent technical guide"
+                      className="block rounded-xl border border-(--color-border) bg-white p-4 hover:border-(--color-brand-blue)"
+                    >
+                      <p className="text-xs font-semibold text-(--color-muted)">
+                        {formatMonthYear(post.publishedAt)} · {catLabel}
+                      </p>
+                      <p className="mt-1 text-sm font-bold text-(--color-text)">
+                        {post.title}
+                      </p>
+                    </Link>
+                  );
+                })}
               </div>
 
-              {/* Trending */}
-              <aside className="rounded-[12px] border border-[var(--color-border)] bg-white p-5 lg:col-span-3">
-                <p className="text-xs font-bold tracking-wider text-[var(--color-brand-navy)] uppercase">
+              {/* Right Card: 60-Day Rolling Trending */}
+              <aside className="rounded-xl border border-(--color-border) bg-white p-5 lg:col-span-3">
+                <p className="text-xs font-bold tracking-wider text-(--color-brand-navy) uppercase">
                   WHAT&apos;S TRENDING
                 </p>
                 <ul className="mt-3 space-y-2.5">
-                  {BLOG_POSTS.trending.map((guide) => (
-                    <li key={guide.href}>
+                  {trendingEntries.map(({ article }) => (
+                    <li key={article.id}>
                       <Link
-                        href={guide.href}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-brand-blue)] hover:underline"
+                        href={`/news/${article.slug}`}
+                        data-hint="Read trending technical guide"
+                        className="inline-flex items-start gap-1.5 text-sm font-semibold text-(--color-brand-blue) hover:underline"
                       >
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        {guide.label}
+                        <ArrowRight
+                          className="mt-1 h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{article.title}</span>
                       </Link>
                     </li>
                   ))}
@@ -202,5 +277,19 @@ export default function HomePage() {
         </section>
       )}
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-360 px-6 py-12 text-sm text-(--color-muted)">
+          Loading Elab Chemicals Ltd...
+        </div>
+      }
+    >
+      <HomePageContent />
+    </Suspense>
   );
 }

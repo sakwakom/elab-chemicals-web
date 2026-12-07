@@ -3,11 +3,28 @@
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { QuoteBasketDrawer } from "@/components/rfq/QuoteBasketDrawer";
+import type { SiteConfig } from "@/features/admin/auth-store";
+import type { EditorialArticle } from "@/features/admin/editorial";
+import type { ProductFactSheet } from "@/features/catalog/schema";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 
-export function SiteChrome({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+interface SiteChromeProps {
+  children: ReactNode;
+  blogEnabled?: boolean;
+  siteConfig?: SiteConfig;
+  products?: ProductFactSheet[];
+  publishedArticles?: EditorialArticle[];
+}
+
+export function SiteChrome({
+  children,
+  blogEnabled = true,
+  siteConfig,
+  products,
+  publishedArticles,
+}: SiteChromeProps) {
+  const pathname = usePathname() ?? "/";
   const isAdminRoute = pathname.startsWith("/admin");
 
   if (isAdminRoute) {
@@ -21,10 +38,17 @@ export function SiteChrome({ children }: { children: ReactNode }) {
           <div className="h-18 border-b border-(--color-border) bg-(--color-bg)" />
         }
       >
-        <Header blogEnabled={true} />
+        <Header
+          blogEnabled={blogEnabled}
+          categories={siteConfig?.categories}
+          menuSpotlights={siteConfig?.menuSpotlights}
+          products={products}
+          publishedArticles={publishedArticles}
+          primaryPhone={siteConfig?.primaryPhone}
+        />
       </Suspense>
       <main className="flex-1">{children}</main>
-      <Footer />
+      <Footer siteConfig={siteConfig} />
       <QuoteBasketDrawer />
     </>
   );

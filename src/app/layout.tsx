@@ -1,7 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { SiteChrome } from "@/components/layout/SiteChrome";
+import {
+  getSiteConfig,
+  listAdminProducts,
+  listAllArticles,
+} from "@/features/admin/auth-store";
 import { QuoteBasketProvider } from "@/features/rfq/QuoteBasketContext";
 import "./globals.css";
 
@@ -28,6 +35,33 @@ export const metadata: Metadata = {
   },
 };
 
+async function SiteChromeLoader({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  await connection();
+
+  const cookieStore = await cookies();
+  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
+  const siteConfig = getSiteConfig();
+  const products = listAdminProducts();
+  const publishedArticles = listAllArticles().filter(
+    (a) => a.status === "published"
+  );
+
+  return (
+    <SiteChrome
+      blogEnabled={blogEnabled}
+      siteConfig={siteConfig}
+      products={products}
+      publishedArticles={publishedArticles}
+    >
+      {children}
+    </SiteChrome>
+  );
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -42,7 +76,7 @@ export default function RootLayout({
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <QuoteBasketProvider>
           <Suspense fallback={<main className="flex-1">{children}</main>}>
-            <SiteChrome>{children}</SiteChrome>
+            <SiteChromeLoader>{children}</SiteChromeLoader>
           </Suspense>
         </QuoteBasketProvider>
       </body>

@@ -54,6 +54,14 @@ export interface StoredInvite {
   used: boolean;
 }
 
+export interface StoredPasswordReset {
+  id: string;
+  email: string;
+  tokenHash: string;
+  expiresAt: number;
+  used: boolean;
+}
+
 export interface UserActivityEntry {
   id: string;
   actorEmail: string;
@@ -234,6 +242,7 @@ const SEED_ARTICLES: EditorialArticle[] = [
 const globalStore = globalThis as unknown as {
   __elabUsers2?: StoredAdminUser[];
   __elabInvites2?: StoredInvite[];
+  __elabPasswordResets2?: StoredPasswordReset[];
   __elabActivity2?: UserActivityEntry[];
   __elabQuotes2?: StoredQuote[];
   __elabProducts2?: ProductFactSheet[];
@@ -250,6 +259,7 @@ const rootProfile = (globalStore.__elabRootProfile2 ??= {
 
 const usersStore = (globalStore.__elabUsers2 ??= []);
 const invitesStore = (globalStore.__elabInvites2 ??= []);
+const passwordResetsStore = (globalStore.__elabPasswordResets2 ??= []);
 const activityStore = (globalStore.__elabActivity2 ??= [
   {
     id: "act-1",
@@ -518,6 +528,96 @@ export function acceptInviteToken(params: {
   });
 
   return user;
+}
+
+export function createPasswordResetToken(emailInput: string): {
+  rawToken: string;
+  email: string;
+  name: string;
+  role: AdminRole;
+} | null {
+  const email = emailInput.trim().toLowerCase();
+  const rootEmail = getRootAdminEmail();
+
+  let targetName = "";
+  let targetRole: AdminRole = "staff";
+
+  if (email === rootEmail) {
+    targetName = rootProfile.name;
+    targetRole = "super_admin";
+  } else {
+    const user = usersStore.find((u) => u.email === email && u.status === "ACTIVE");
+    if (!user) return null;
+    targetName = user.name;
+    targetRole = "staff";
+  }
+
+  // Invalidate previous unused reset tokens for this account
+  for (const existing of passwordResetsStore) {
+    if (existing.email === email && !existing.used) {
+      existing.used = true;
+    }
+  }
+
+  const rawToken = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+
+  passwordResetsStore.unshift({
+    id: randomBytes(8).toString("hex"),
+    email,
+    tokenHash,
+    expiresAt: Date.now() + 1000 * 60 * 60, // 1 hour
+    used: false,
+  });
+
+  return { rawToken, email, name: targetName, role: targetRole };
+}
+
+export function resetPasswordWithToken(params: {
+  rawToken: string;
+  newPassword: string;
+}): { email: string } {
+  if (params.newPassword.length < 10) {
+    throw new Error("Password must be at least 10 characters.");
+  }
+
+  const tokenHash = createHash("sha256").update(params.rawToken).digest("hex");
+  const record = passwordResetsStore.find((r) => r.tokenHash === tokenHash);
+
+  if (!record || record.used || Date.now() > record.expiresAt) {
+    throw new Error("This password reset link is invalid or has expired.");
+  }
+
+  record.used = true;
+  const rootEmail = getRootAdminEmail();
+
+  if (record.email === rootEmail) {
+    rootProfile.passwordOverride = params.newPassword;
+    recordUserActivity({
+      actorEmail: rootEmail,
+      actorName: rootProfile.name,
+      actorRole: "super_admin",
+      action: "RESET_PASSWORD_VIA_EMAIL",
+      target: rootEmail,
+    });
+    return { email: rootEmail };
+  }
+
+  const user = usersStore.find((u) => u.email === record.email);
+  if (!user || user.status === "ARCHIVED") {
+    throw new Error("Account is no longer active.");
+  }
+
+  user.passwordHash = hashPassword(params.newPassword);
+  recordUserActivity({
+    actorEmail: user.email,
+    actorName: user.name,
+    actorRole: "staff",
+    action: "RESET_PASSWORD_VIA_EMAIL",
+    target: user.email,
+  });
+
+  return { email: user.email };
 }
 
 export function updateOwnProfile(params: {

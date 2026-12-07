@@ -1,5 +1,10 @@
 import type { ProductFactSheet } from "@/features/catalog/schema";
-import type { ArticleStatus } from "./rbac";
+import {
+  canTransitionArticleStatus,
+  hasCapability,
+  type ArticleStatus,
+  type RbacActor,
+} from "./rbac";
 
 export type ArticleBlock =
   | { id: string; type: "richtext"; heading?: string; body: string }
@@ -58,6 +63,21 @@ const ALLOWED_EMBED_HOSTS = new Set([
   "www.facebook.com",
 ]);
 
+/** Media URL sanitizer: permits local `/...` (not `//`) or `https://...` */
+export function isSafeMediaUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return !/[\s<>"'`]/.test(trimmed);
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** Property 3: Strict Embed URL Whitelist Sanitizer */
 export function isAllowedSocialEmbedUrl(rawUrl: string): boolean {
   try {
@@ -69,7 +89,46 @@ export function isAllowedSocialEmbedUrl(rawUrl: string): boolean {
   }
 }
 
-/** Invariant I2: Published articles require heroImageUrl, categorySlug, and >= 1 tag */
+/** Invariant I1 (Extended): Role + Ownership + Live-Lock Guard */
+export function canActorMutateArticle(
+  actor: RbacActor,
+  actorEmail: string,
+  existing: Pick<EditorialArticle, "authorEmail" | "status"> | undefined,
+  targetStatus: ArticleStatus
+): { ok: true } | { ok: false; reason: string } {
+  if (!canTransitionArticleStatus(actor, targetStatus)) {
+    return {
+      ok: false,
+      reason:
+        "Your Staff Writer permissions require Super Admin approval before publishing live.",
+    };
+  }
+
+  if (actor.role === "super_admin" || !existing) {
+    return { ok: true };
+  }
+
+  const normalizedActor = actorEmail.trim().toLowerCase();
+  const normalizedOwner = existing.authorEmail.trim().toLowerCase();
+  if (normalizedActor !== normalizedOwner) {
+    return {
+      ok: false,
+      reason: "Staff writers can only edit articles they authored.",
+    };
+  }
+
+  if (existing.status === "published" && !hasCapability(actor, "articles:publish")) {
+    return {
+      ok: false,
+      reason:
+        "Published articles cannot be modified or unpublished without Super Admin approval.",
+    };
+  }
+
+  return { ok: true };
+}
+
+/** Invariant I2: Published articles require safe heroImageUrl, categorySlug, and >= 1 non-empty tag */
 export function validateArticleForPublish(article: {
   title: string;
   heroImageUrl: string;
@@ -78,12 +137,13 @@ export function validateArticleForPublish(article: {
   excerpt: string;
 }): string | null {
   if (!article.title.trim()) return "Article title is required.";
-  if (!article.heroImageUrl.trim()) {
-    return "Hero image is required before publishing (needed for OpenGraph previews).";
+  if (!isSafeMediaUrl(article.heroImageUrl)) {
+    return "A valid hero image URL (/images/... or https://...) is required before publishing.";
   }
   if (!article.categorySlug.trim()) return "Category is required.";
-  if (article.tags.length < 1) {
-    return "At least 1 tag is required before publishing.";
+  const validTags = article.tags.map((t) => t.trim()).filter(Boolean);
+  if (validTags.length < 1) {
+    return "At least 1 non-empty tag is required before publishing.";
   }
   if (article.excerpt.length > 180) {
     return "Excerpt must be 180 characters or fewer.";
@@ -97,6 +157,7 @@ export function getSimilarArticles(
   allArticles: EditorialArticle[],
   limit = 3
 ): EditorialArticle[] {
+  const safeLimit = Math.max(0, Math.min(limit, 3));
   const currentTags = new Set(current.tags);
   return allArticles
     .filter((a) => a.id !== current.id && a.status === "published")
@@ -108,7 +169,7 @@ export function getSimilarArticles(
       if (b.overlap !== a.overlap) return b.overlap - a.overlap;
       return (b.article.publishedAt ?? "").localeCompare(a.article.publishedAt ?? "");
     })
-    .slice(0, limit)
+    .slice(0, safeLimit)
     .map((item) => item.article);
 }
 
@@ -118,6 +179,7 @@ export function getSidebarProductsForArticle(
   products: ProductFactSheet[],
   limit = 4
 ): ProductFactSheet[] {
+  const safeLimit = Math.max(0, Math.min(limit, 4));
   const explicit = new Set(article.relatedProductSlugs);
   const articleTags = new Set(article.tags);
 
@@ -130,7 +192,7 @@ export function getSidebarProductsForArticle(
     })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
+    .slice(0, safeLimit)
     .map((item) => item.product);
 }
 
@@ -140,6 +202,7 @@ export function getRelatedArticlesForProduct(
   allArticles: EditorialArticle[],
   limit = 3
 ): EditorialArticle[] {
+  const safeLimit = Math.max(0, Math.min(limit, 3));
   const productTags = new Set(product.tags);
   return allArticles
     .filter((a) => a.status === "published")
@@ -157,7 +220,7 @@ export function getRelatedArticlesForProduct(
       }
       return (b.article.publishedAt ?? "").localeCompare(a.article.publishedAt ?? "");
     })
-    .slice(0, limit)
+    .slice(0, safeLimit)
     .map((item) => item.article);
 }
 
@@ -188,7 +251,7 @@ export function getTrendingArticles(
       rolling60dViews: countTrendingViews(article.id, views, nowMs),
     }))
     .sort((a, b) => b.rolling60dViews - a.rolling60dViews)
-    .slice(0, limit);
+    .slice(0, Math.max(0, limit));
 }
 
 /** Invariant I5: Idempotent Social Auto-Publish Transition */
