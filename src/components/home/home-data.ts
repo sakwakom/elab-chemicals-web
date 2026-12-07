@@ -8,6 +8,8 @@ export interface HeroSlide {
   secondaryCtaLabel: string;
   secondaryCtaHref: string;
   visualTag: string;
+  imageSrc: string;
+  imageAlt: string;
 }
 
 export interface ProductCategoryCard {
@@ -16,6 +18,8 @@ export interface ProductCategoryCard {
   description: string;
   href: string;
   badge: string;
+  imageSrc: string;
+  imageAlt: string;
   tone: "blue" | "navy" | "green" | "amber";
 }
 
@@ -37,6 +41,10 @@ export const HERO_SLIDES: HeroSlide[] = [
     secondaryCtaLabel: "Book a Free Site Audit",
     secondaryCtaHref: "/contact?topic=audit",
     visualTag: "CIP / SIP · ISO 22000",
+    imageSrc:
+      "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya.webp",
+    imageAlt:
+      "Elab Chemicals Ltd industrial hygiene and sanitation program in Kenya",
   },
   {
     id: "slide-cip",
@@ -46,14 +54,18 @@ export const HERO_SLIDES: HeroSlide[] = [
       "Hard-water tolerant alkaline cleaners (Alkatex G) and terminal PAA sanitizers (Paraxyl LS) validated by on-site titration audits.",
     primaryCtaLabel: "View CIP & SIP Range",
     primaryCtaHref: "/products?category=cip-sip-sanitizers",
-   secondaryCtaLabel: "View Alkatex G Specs",
+    secondaryCtaLabel: "View Alkatex G Specs",
     secondaryCtaHref: "/products/alkatex-g",
     visualTag: "ALKATEX G · PARAXYL LS",
+    imageSrc: "/images/hero/dairy-beverage-cip-sip-sanitizers-kenya.webp",
+    imageAlt:
+      "Stainless steel dairy and beverage CIP and SIP sanitation lines in Kenya",
   },
   {
     id: "slide-water",
     badge: "PROCESS WATER TREATMENT",
-    headline: "Protect Boilers, Steam Lines & Cooling Towers From Scale & Corrosion",
+    headline:
+      "Protect Boilers, Steam Lines & Cooling Towers From Scale & Corrosion",
     subheadline:
       "Custom dosage programs with Boilerguard BG 63, Steamguard 301, and Biotreat biocides backed by lab water analysis.",
     primaryCtaLabel: "Explore Water Treatment",
@@ -61,27 +73,49 @@ export const HERO_SLIDES: HeroSlide[] = [
     secondaryCtaLabel: "Book Water Assessment",
     secondaryCtaHref: "/contact?topic=water-audit",
     visualTag: "BOILERGUARD · BIOTREAT",
+    imageSrc:
+      "/images/hero/boiler-cooling-tower-process-water-treatment-kenya.webp",
+    imageAlt:
+      "Industrial boiler and cooling tower process water treatment program",
   },
 ];
 
 export const CATEGORY_CARDS: ProductCategoryCard[] = [
   {
     id: "personal-hygiene",
-    title: "Personal Hygiene & Housekeeping",
+    title: "Personal Hygiene",
     description:
-      "Antibacterial hand soaps, alcohol rubs, and food-safe surface cleaners.",
+      "Antibacterial hand soaps, alcohol hand rubs, and clinical wash-station care.",
     href: "/products?category=personal-hygiene",
     badge: "Alpur · Handsant",
+    imageSrc:
+      "/images/categories/antibacterial-hand-soap-sanitizer-personal-hygiene.webp",
+    imageAlt: "Hygienic antibacterial hand sanitizer and liquid soap dispenser",
     tone: "blue",
   },
   {
     id: "warewashing",
     title: "Warewashing & Kitchen Care",
     description:
-      "Concentrated machine dishwash detergents, rinse aids, and drain maintainers.",
+      "Concentrated machine dishwash detergents, rinse aids, and food-contact cleaners.",
     href: "/products?category=warewashing",
-    badge: "Pride Multiplus · Drain-Max GC",
+    badge: "Pride Multiplus · Topmax",
+    imageSrc:
+      "/images/categories/commercial-kitchen-warewashing-detergent-kenya.webp",
+    imageAlt: "Commercial kitchen warewashing and glassware sanitation",
     tone: "navy",
+  },
+  {
+    id: "housekeeping",
+    title: "Housekeeping & Floor Care",
+    description:
+      "Carpet extraction shampoos, degreasers, descalers, and bio-enzymatic drain care.",
+    href: "/products?category=housekeeping",
+    badge: "Drain-Max GC · Carpet Buff",
+    imageSrc:
+      "/images/categories/commercial-floor-carpet-housekeeping-cleaner.webp",
+    imageAlt: "Commercial floor and carpet housekeeping cleaning equipment",
+    tone: "green",
   },
   {
     id: "cip-sip",
@@ -90,6 +124,9 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
       "Caustic alkaline, acid descalers, and peracetic acid closed-line sanitizers.",
     href: "/products?category=cip-sip-sanitizers",
     badge: "Alkatex G · Supacid PN",
+    imageSrc:
+      "/images/categories/dairy-brewery-cip-sip-stainless-tanks-sanitizer.webp",
+    imageAlt: "Stainless steel dairy and brewery CIP processing tanks",
     tone: "blue",
   },
   {
@@ -98,7 +135,10 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     description:
       "Soap and silicone-free synthetic lubrication for PET, glass, and crate lines.",
     href: "/products?category=conveyor-lubricants",
-    badge: "Lubrasol SP",
+    badge: "Lubrasol SP · DryTexx SP10",
+    imageSrc:
+      "/images/categories/food-grade-conveyor-chain-lubricants-kenya.webp",
+    imageAlt: "Industrial conveyor chain lubrication application",
     tone: "amber",
   },
   {
@@ -108,15 +148,21 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
       "Boiler scale/oxygen scavengers, condensate protection, and cooling biocides.",
     href: "/products?category=process-water-treatment",
     badge: "Boilerguard · Biotreat",
+    imageSrc:
+      "/images/categories/industrial-boiler-cooling-water-treatment-lab.webp",
+    imageAlt: "Laboratory feedwater testing beaker and titration station",
     tone: "green",
   },
   {
     id: "laundry",
     title: "Commercial Laundry",
     description:
-      "Oxygenated destainers, mainwash builders, and fabric softeners for hospitality.",
+      "Enzymatic mainwash powders, oxygenated destainers, and souring agents.",
     href: "/products?category=commercial-laundry",
-    badge: "Adox · Alkali Boost",
+    badge: "Tidex Super 50 · Regain",
+    imageSrc:
+      "/images/categories/commercial-hospitality-laundry-detergents.webp",
+    imageAlt: "Commercial front-loading hospitality and hospital laundry washers",
     tone: "navy",
   },
 ];
@@ -154,23 +200,23 @@ export const BLOG_POSTS = {
     title: "Optimizing Dairy CIP Cycles to Cut Water & Energy Costs by 22%",
     excerpt:
       "How automated conductivity dosing and Alkatex G titration checks cut thermal rinse loss in East African milk plants.",
-    href: "/blog/optimizing-dairy-cip-cycles",
+    href: "/news/optimizing-dairy-cip-cycles",
   },
   recent: [
     {
       meta: "NOV 2026 · SANITIZERS",
       title: "Safe Quat vs. Peracetic Acid Terminal Sanitization",
-      href: "/blog/quat-vs-paa-sanitization",
+      href: "/news/quat-vs-paa-sanitization",
     },
     {
       meta: "OCT 2026 · WATER TREATMENT",
       title: "Preventing Boiler Scale & Oxygen Pitting in Steam Plants",
-      href: "/blog/preventing-boiler-scale",
+      href: "/news/preventing-boiler-scale",
     },
   ],
   trending: [
-    { label: "5-Step CIP Validation Checklist", href: "/blog/cip-validation" },
-    { label: "Boiler Scale & Steam Purity Guide", href: "/blog/boiler-scale-guide" },
-    { label: "Food-Grade Hand Hygiene Protocols", href: "/blog/hand-hygiene-protocols" },
+    { label: "Optimizing Dairy CIP Cycles", href: "/news/optimizing-dairy-cip-cycles" },
+    { label: "Safe Quat vs. Peracetic Acid", href: "/news/quat-vs-paa-sanitization" },
+    { label: "Preventing Boiler Scale", href: "/news/preventing-boiler-scale" },
   ],
 };
