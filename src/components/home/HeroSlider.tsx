@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HERO_SLIDES } from "./home-data";
 
@@ -11,11 +11,172 @@ interface HeroSliderProps {
   heroSubheadline?: string;
 }
 
+const AUTO_ADVANCE_MS = 4000;
+
+// Extracted as a separate component for Separation of Concerns (SOC)
+function SoapBubbles() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let width = 0;
+    let height = 0;
+    const parent = canvas.parentElement;
+    if (!parent) return;
+
+    // Bubble config
+    const bubbleCount = 35;
+    let bubbles: any[] = [];
+    const pointer = { x: -9999, y: -9999, active: false };
+
+    const resize = () => {
+      const rect = parent.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const createBubble = (spawnAtBottom = false) => {
+      const radius = Math.random() * 14 + 4;
+      return {
+        x: Math.random() * width,
+        y: spawnAtBottom ? height + radius + Math.random() * 60 : Math.random() * height,
+        r: radius,
+        vy: Math.random() * 0.55 + 0.25,
+        wobbleAngle: Math.random() * Math.PI * 2,
+        wobbleSpeed: Math.random() * 0.018 + 0.008,
+        wobbleAmp: Math.random() * 0.45 + 0.15,
+        alpha: Math.random() * 0.28 + 0.14,
+        pushX: 0,
+        pushY: 0,
+      };
+    };
+
+    const initBubbles = () => {
+      bubbles = Array.from({ length: bubbleCount }, () => createBubble(false));
+    };
+
+    const drawSoapBubble = (b: any) => {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      const bodyGrad = ctx.createRadialGradient(
+        -b.r * 0.25, -b.r * 0.25, b.r * 0.1,
+        0, 0, b.r
+      );
+      bodyGrad.addColorStop(0, `rgba(255, 255, 255, ${b.alpha * 0.12})`);
+      bodyGrad.addColorStop(0.72, `rgba(186, 230, 253, ${b.alpha * 0.25})`);
+      bodyGrad.addColorStop(0.92, `rgba(224, 242, 254, ${b.alpha * 0.72})`);
+      bodyGrad.addColorStop(1, `rgba(255, 255, 255, ${b.alpha * 0.95})`);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.65, b.alpha * 1.45)})`;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(-b.r * 0.34, -b.r * 0.34, b.r * 0.26, b.r * 0.14, -Math.PI / 4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.85, b.alpha * 2.1)})`;
+      ctx.fill();
+
+      if (b.r > 7) {
+        ctx.beginPath();
+        ctx.arc(b.r * 0.36, b.r * 0.38, b.r * 0.09, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(186, 230, 253, ${b.alpha * 1.4})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const renderLoop = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        b.wobbleAngle += b.wobbleSpeed;
+        b.y -= b.vy;
+        b.x += Math.sin(b.wobbleAngle) * b.wobbleAmp + b.pushX;
+        b.y += b.pushY;
+
+        b.pushX *= 0.92;
+        b.pushY *= 0.92;
+
+        if (pointer.active) {
+          const dx = b.x - pointer.x;
+          const dy = b.y - pointer.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const repelRadius = 110;
+          if (dist < repelRadius && dist > 0.1) {
+            const force = (1 - dist / repelRadius) * 0.55;
+            b.pushX += (dx / dist) * force;
+            b.pushY += (dy / dist) * force;
+          }
+        }
+
+        if (b.y < -b.r - 12) {
+          bubbles[i] = createBubble(true);
+        }
+
+        drawSoapBubble(b);
+      }
+
+      animationFrameId = requestAnimationFrame(renderLoop);
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = parent.getBoundingClientRect();
+      pointer.x = e.clientX - rect.left;
+      pointer.y = e.clientY - rect.top;
+      pointer.active = true;
+    };
+
+    const handleMouseLeave = () => {
+      pointer.active = false;
+    };
+
+    window.addEventListener("resize", resize);
+    parent.addEventListener("mousemove", handleMouseMove);
+    parent.addEventListener("mouseleave", handleMouseLeave);
+
+    resize();
+    initBubbles();
+    renderLoop();
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener("resize", resize);
+      parent.removeEventListener("mousemove", handleMouseMove);
+      parent.removeEventListener("mouseleave", handleMouseLeave);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+      aria-hidden="true"
+    />
+  );
+}
+
 export function HeroSlider({
   heroHeadline,
   heroSubheadline,
 }: HeroSliderProps) {
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const slide = HERO_SLIDES[index];
 
   const displayHeadline =
@@ -30,12 +191,25 @@ export function HeroSlider({
   const nextSlide = () =>
     setIndex((prev) => (prev === HERO_SLIDES.length - 1 ? 0 : prev + 1));
 
+  useEffect(() => {
+    if (paused) return;
+    const interval = setInterval(() => {
+      setIndex((prev) => (prev === HERO_SLIDES.length - 1 ? 0 : prev + 1));
+    }, AUTO_ADVANCE_MS);
+    return () => clearInterval(interval);
+  }, [paused]);
+
   return (
     <section
       aria-label="Featured hygiene solutions"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
       className="relative overflow-hidden bg-linear-to-br from-[#0f3d68] via-[#165b9c] to-[#0b2e4f] text-white"
     >
-      <div className="mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
+      {/* Background Soap Bubbles Canvas */}
+      <SoapBubbles />
+
+      <div className="relative z-10 mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
         {/* Left Content */}
         <div className="lg:col-span-7">
           <span className="inline-block rounded-md bg-(--color-eco) px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
@@ -104,7 +278,7 @@ export function HeroSlider({
       </div>
 
       {/* Manual Slider Controls */}
-      <div className="mx-auto flex max-w-360 items-center justify-between border-t border-white/15 px-6 py-3 lg:px-8">
+      <div className="relative z-10 mx-auto flex max-w-360 items-center justify-between border-t border-white/15 px-6 py-3 lg:px-8">
         <div className="flex items-center gap-2">
           {HERO_SLIDES.map((s, i) => (
             <button

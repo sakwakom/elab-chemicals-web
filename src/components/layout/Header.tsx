@@ -8,14 +8,12 @@ import { BrandLogo } from "@/components/ui/BrandLogo";
 import type { MegaMenuSpotlightRule } from "@/features/admin/auth-store";
 import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
-import type { UnifiedCategory } from "@/features/catalog/taxonomy";
 import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
 import { MegaMenu } from "./MegaMenu";
 import { MEGA_MENUS, type MegaMenuKey } from "./navigation-data";
 
 interface HeaderProps {
   blogEnabled?: boolean;
-  categories?: UnifiedCategory[];
   menuSpotlights?: MegaMenuSpotlightRule[];
   products?: ProductFactSheet[];
   publishedArticles?: EditorialArticle[];
@@ -34,7 +32,6 @@ function useIsClient(): boolean {
 
 export function Header({
   blogEnabled = true,
-  categories,
   menuSpotlights,
   products,
   publishedArticles,
@@ -129,19 +126,9 @@ export function Header({
   };
 
   const phoneHref = `tel:${primaryPhone.replace(/[^\d+]/g, "")}`;
-  const mobileSolutions =
-    categories && categories.length > 0
-      ? categories.map((c) => ({
-          id: c.slug,
-          label: c.name,
-          href:
-            c.slug === "on-site-consultancy"
-              ? "/contact?topic=audit"
-              : `/products?category=${c.slug}`,
-        }))
-      : MEGA_MENUS.solutions.groups
-          .flatMap((g) => g.items)
-          .map((i) => ({ id: i.id, label: i.label, href: i.href }));
+  const mobileSolutions = MEGA_MENUS.solutions.groups
+    .flatMap((g) => g.items)
+    .map((i) => ({ id: i.id, label: i.label, href: i.href }));
 
   return (
     <header
@@ -182,20 +169,17 @@ export function Header({
             )}
           </Link>
 
-          <button
-            type="button"
+          <Link
+            href="/products"
             aria-expanded={openMenu === "solutions"}
             aria-controls="mega-menu-solutions"
-            data-hint="Browse all chemical hygiene categories"
+            data-hint="Browse all products; hover for categories"
             onMouseEnter={() => scheduleOpen("solutions")}
-            onClick={() =>
-              setOpenMenu((prev) => (prev === "solutions" ? null : "solutions"))
-            }
             className={`relative flex min-h-11 items-center gap-1 rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
               openMenu === "solutions" || isActiveRoute("/products")
             )}`}
           >
-            Hygiene Solutions
+            Products
             <ChevronDown
               className={`h-4 w-4 transition-transform ${
                 openMenu === "solutions" ? "rotate-180" : ""
@@ -205,32 +189,7 @@ export function Header({
             {(openMenu === "solutions" || isActiveRoute("/products")) && (
               <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
             )}
-          </button>
-
-          <button
-            type="button"
-            aria-expanded={openMenu === "industries"}
-            aria-controls="mega-menu-industries"
-            data-hint="Explore chemical solutions by industry"
-            onMouseEnter={() => scheduleOpen("industries")}
-            onClick={() =>
-              setOpenMenu((prev) => (prev === "industries" ? null : "industries"))
-            }
-            className={`relative flex min-h-11 items-center gap-1 rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-              openMenu === "industries"
-            )}`}
-          >
-            Industries
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${
-                openMenu === "industries" ? "rotate-180" : ""
-              }`}
-              aria-hidden="true"
-            />
-            {openMenu === "industries" && (
-              <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
-            )}
-          </button>
+          </Link>
 
           <Link
             href="/about"
@@ -362,7 +321,6 @@ export function Header({
         <MegaMenu
           key={openMenu}
           menuKey={openMenu}
-          categories={categories}
           menuSpotlights={menuSpotlights}
           products={products}
           publishedArticles={publishedArticles}
@@ -385,6 +343,15 @@ export function Header({
               Home
             </Link>
 
+            <Link
+              href="/products"
+              data-hint="Browse all products"
+              onClick={() => setMobileMenuPath(null)}
+              className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
+            >
+              Products
+            </Link>
+
             <div className="rounded-md border border-(--color-border) p-3">
               <p className="text-xs font-bold text-(--color-brand-blue) uppercase">
                 {MEGA_MENUS.solutions.eyebrow}
@@ -394,34 +361,13 @@ export function Header({
                   <Link
                     key={item.id}
                     href={item.href}
-                    data-hint="Browse product division"
+                    data-hint="Browse filtered products"
                     onClick={() => setMobileMenuPath(null)}
                     className="flex min-h-11 items-center rounded-md px-2 text-sm font-medium hover:bg-(--color-nav-active-bg)"
                   >
                     {item.label}
                   </Link>
                 ))}
-              </div>
-            </div>
-
-            <div className="rounded-md border border-(--color-border) p-3">
-              <p className="text-xs font-bold text-(--color-brand-blue) uppercase">
-                {MEGA_MENUS.industries.eyebrow}
-              </p>
-              <div className="mt-2 space-y-1">
-                {MEGA_MENUS.industries.groups
-                  .flatMap((g) => g.items)
-                  .map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      data-hint="Browse product division"
-                      onClick={() => setMobileMenuPath(null)}
-                      className="flex min-h-11 items-center rounded-md px-2 text-sm font-medium hover:bg-(--color-nav-active-bg)"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
               </div>
             </div>
 

@@ -40,7 +40,6 @@ export function SiteChrome({
       >
         <Header
           blogEnabled={blogEnabled}
-          categories={siteConfig?.categories}
           menuSpotlights={siteConfig?.menuSpotlights}
           products={products}
           publishedArticles={publishedArticles}

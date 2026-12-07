@@ -22,7 +22,6 @@ import {
 import type { MegaMenuSpotlightRule } from "@/features/admin/auth-store";
 import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
-import type { UnifiedCategory } from "@/features/catalog/taxonomy";
 import {
   MEGA_MENUS,
   type MegaMenuKey,
@@ -30,19 +29,6 @@ import {
   type MegaMenuSpotlight,
   type NavIconName,
 } from "./navigation-data";
-
-const SLUG_ICON_MAP: Record<string, NavIconName> = {
-  "personal-hygiene": "droplets",
-  warewashing: "utensils",
-  housekeeping: "sparkles",
-  "commercial-laundry": "shirt",
-  "cip-sip-sanitizers": "shieldCheck",
-  "foam-cleaning-cop": "waves",
-  "conveyor-lubricants": "cog",
-  "process-water-treatment": "flaskConical",
-  "drilling-additives": "drill",
-  "on-site-consultancy": "clipboardCheck",
-};
 
 function MenuItemIcon({ name, active }: { name: NavIconName; active: boolean }) {
   const className = `h-4.5 w-4.5 shrink-0 ${
@@ -121,7 +107,7 @@ function resolveSpotlight(params: {
     }
   }
 
-  // Fallback: normalize legacy /blog/ article links to /news/
+  // Normalize legacy /blog/ article links to /news/
   if (params.fallback.type === "article" && params.fallback.href.startsWith("/blog/")) {
     return {
       ...params.fallback,
@@ -133,7 +119,6 @@ function resolveSpotlight(params: {
 
 interface MegaMenuProps {
   menuKey: MegaMenuKey;
-  categories?: UnifiedCategory[];
   menuSpotlights?: MegaMenuSpotlightRule[];
   products?: ProductFactSheet[];
   publishedArticles?: EditorialArticle[];
@@ -144,7 +129,6 @@ interface MegaMenuProps {
 
 export function MegaMenu({
   menuKey,
-  categories,
   menuSpotlights,
   products,
   publishedArticles,
@@ -154,79 +138,23 @@ export function MegaMenu({
 }: MegaMenuProps) {
   const baseConfig = MEGA_MENUS[menuKey];
 
-  const groups = useMemo(() => {
-    const staticItems = new Map(
-      baseConfig.groups.flatMap((g) => g.items).map((item) => [item.id, item])
-    );
-
-    if (menuKey === "solutions" && categories && categories.length > 0) {
-      const toLinkItem = (cat: UnifiedCategory): MegaMenuLinkItem => {
-        const staticMatch = staticItems.get(cat.slug);
-        const fallbackPreview: MegaMenuSpotlight = staticMatch?.preview ?? {
-          type: "product",
-          badge: "FEATURED PRODUCT",
-          title: products?.[0]?.canonicalName ?? cat.name,
-          codeOrMeta: products?.[0]?.code ?? "ELAB",
-          summary: products?.[0]?.shortSummary ?? cat.description,
-          pills: products?.[0]?.packSizes.slice(0, 3) ?? ["5Ltrs", "20Ltrs"],
-          href: products?.[0]
-            ? `/products/${products[0].slug}`
-            : `/products?category=${cat.slug}`,
-        };
-
-        return {
-          id: cat.slug,
-          label: cat.name,
-          description: cat.description,
-          href:
-            cat.slug === "on-site-consultancy"
-              ? "/contact?topic=audit"
-              : `/products?category=${cat.slug}`,
-          icon: SLUG_ICON_MAP[cat.slug] ?? "flaskConical",
+  const groups = useMemo(
+    () =>
+      baseConfig.groups.map((group) => ({
+        ...group,
+        items: group.items.map((item) => ({
+          ...item,
           preview: resolveSpotlight({
-            categorySlug: cat.slug,
-            fallback: fallbackPreview,
+            categorySlug: item.id,
+            fallback: item.preview,
             menuSpotlights,
             products,
             publishedArticles,
           }),
-        };
-      };
-
-      const hygieneItems = categories
-        .filter((c) => c.group === "HYGIENE & KITCHEN")
-        .map(toLinkItem);
-      const industrialItems = categories
-        .filter((c) => c.group === "INDUSTRIAL & SPECIALTY")
-        .map(toLinkItem);
-
-      return [
-        { heading: "HYGIENE & KITCHEN", items: hygieneItems },
-        { heading: "INDUSTRIAL & SPECIALTY", items: industrialItems },
-      ].filter((g) => g.items.length > 0);
-    }
-
-    return baseConfig.groups.map((group) => ({
-      ...group,
-      items: group.items.map((item) => ({
-        ...item,
-        preview: resolveSpotlight({
-          categorySlug: item.id,
-          fallback: item.preview,
-          menuSpotlights,
-          products,
-          publishedArticles,
-        }),
+        })),
       })),
-    }));
-  }, [
-    baseConfig.groups,
-    categories,
-    menuKey,
-    menuSpotlights,
-    products,
-    publishedArticles,
-  ]);
+    [baseConfig.groups, menuSpotlights, products, publishedArticles]
+  );
 
   const allItems = groups.flatMap((g) => g.items);
   const defaultItem =
