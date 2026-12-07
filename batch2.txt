@@ -1,0 +1,3101 @@
+﻿
+===== START: db/mysql-schema.sql =====
+-- Elab Chemicals Ltd â€” MySQL / MariaDB Schema for cPanel Hosting
+
+CREATE TABLE IF NOT EXISTS admin_users (
+  id CHAR(36) PRIMARY KEY,
+  email VARCHAR(191) NOT NULL UNIQUE,
+  full_name VARCHAR(191) NOT NULL,
+  bio TEXT NOT NULL,
+  role ENUM('super_admin', 'staff') NOT NULL DEFAULT 'staff',
+  can_edit_catalog BOOLEAN NOT NULL DEFAULT FALSE,
+  can_handle_quotes BOOLEAN NOT NULL DEFAULT FALSE,
+  sales_quote_scope ENUM('all', 'assigned_only') NOT NULL DEFAULT 'assigned_only',
+  is_article_writer BOOLEAN NOT NULL DEFAULT FALSE,
+  writer_publish_mode ENUM('requires_approval', 'direct_publish') NOT NULL DEFAULT 'requires_approval',
+  password_hash VARCHAR(255) NOT NULL,
+  status ENUM('ACTIVE', 'ARCHIVED') NOT NULL DEFAULT 'ACTIVE',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS admin_invites (
+  id CHAR(36) PRIMARY KEY,
+  email VARCHAR(191) NOT NULL,
+  permissions_json JSON NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  invited_by_email VARCHAR(191) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS admin_activity_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  actor_email VARCHAR(191) NOT NULL,
+  actor_role VARCHAR(32) NOT NULL,
+  action_type VARCHAR(64) NOT NULL,
+  target_label VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quote_requests (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  rfq_ref VARCHAR(32) NOT NULL UNIQUE,
+  company_name VARCHAR(191) NOT NULL,
+  contact_name VARCHAR(191) NOT NULL,
+  phone VARCHAR(64) NOT NULL,
+  email VARCHAR(191) NOT NULL,
+  channel ENUM('whatsapp', 'email') NOT NULL,
+  status ENUM('pending', 'handled') NOT NULL DEFAULT 'pending',
+  handled_by_email VARCHAR(191) NULL,
+  handled_at DATETIME NULL,
+  notes TEXT NULL,
+  items_json JSON NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS articles (
+  id CHAR(36) PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  slug VARCHAR(191) NOT NULL UNIQUE,
+  excerpt VARCHAR(200) NOT NULL,
+  hero_image_url VARCHAR(500) NOT NULL,
+  category_slug VARCHAR(120) NOT NULL,
+  tags_json JSON NOT NULL,
+  related_products_json JSON NOT NULL,
+  blocks_json JSON NOT NULL,
+  status ENUM('draft', 'pending_approval', 'published') NOT NULL DEFAULT 'draft',
+  is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+  featured_for_menu BOOLEAN NOT NULL DEFAULT FALSE,
+  author_email VARCHAR(191) NOT NULL,
+  approved_by_email VARCHAR(191) NULL,
+  published_at DATETIME NULL,
+  social_published_at DATETIME NULL,
+  view_count_total INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS article_views (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  article_id CHAR(36) NOT NULL,
+  session_hash CHAR(64) NOT NULL,
+  view_date DATE NOT NULL,
+  viewed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_daily_view (article_id, session_hash, view_date),
+  INDEX idx_article_views_window (viewed_at DESC, article_id)
+);
+
+-- Five-Rule Append-Only Ledger
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  seq_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tx_group_id CHAR(36) NOT NULL,
+  account_code VARCHAR(64) NOT NULL,
+  direction ENUM('DEBIT', 'CREDIT') NOT NULL,
+  amount_scaled BIGINT NOT NULL,
+  event_type VARCHAR(64) NOT NULL,
+  actor_role VARCHAR(32) NOT NULL,
+  reference_id VARCHAR(64) NOT NULL,
+  reversal_of_seq BIGINT NULL
+);
+
+DELIMITER $$
+CREATE TRIGGER trg_ledger_no_update BEFORE UPDATE ON ledger_entries
+FOR EACH ROW BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Append-only ledger: UPDATE forbidden';
+END$$
+CREATE TRIGGER trg_ledger_no_delete BEFORE DELETE ON ledger_entries
+FOR EACH ROW BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Append-only ledger: DELETE forbidden';
+END$$
+DELIMITER ;
+===== END: db/mysql-schema.sql =====
+
+===== START: src/features/catalog/taxonomy.ts =====
+export interface UnifiedCategory {
+  id: string;
+  slug: string;
+  name: string;
+  group: "HYGIENE & KITCHEN" | "INDUSTRIAL & SPECIALTY";
+  division: string;
+  description: string;
+}
+
+export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
+  {
+    id: "personal-hygiene",
+    slug: "personal-hygiene",
+    name: "Personal Hygiene",
+    group: "HYGIENE & KITCHEN",
+    division: "A] Personal Hygiene & House-keeping",
+    description: "Hand soaps, rubs & sanitizers",
+  },
+  {
+    id: "warewashing",
+    slug: "warewashing",
+    name: "Warewashing",
+    group: "HYGIENE & KITCHEN",
+    division: "A] Personal Hygiene & House-keeping",
+    description: "Dishwash detergents & rinse aids",
+  },
+  {
+    id: "housekeeping",
+    slug: "housekeeping",
+    name: "Housekeeping",
+    group: "HYGIENE & KITCHEN",
+    division: "A] Personal Hygiene & House-keeping",
+    description: "Floor, glass & multi-surface care",
+  },
+  {
+    id: "commercial-laundry",
+    slug: "commercial-laundry",
+    name: "Commercial Laundry",
+    group: "HYGIENE & KITCHEN",
+    division: "F] Laundry",
+    description: "Destainers, builders & softeners",
+  },
+  {
+    id: "cip-sip-sanitizers",
+    slug: "cip-sip-sanitizers",
+    name: "CIP & SIP Sanitizers",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "B] Cleaning-In-Place & Sterilization-In-Place",
+    description: "Alkaline, acid & PAA line cleaners",
+  },
+  {
+    id: "foam-cleaning-cop",
+    slug: "foam-cleaning-cop",
+    name: "Foam Cleaning (COP)",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "D] Foam Cleaning - Cleaning Out Of Place",
+    description: "High-cling foam detergents",
+  },
+  {
+    id: "conveyor-lubricants",
+    slug: "conveyor-lubricants",
+    name: "Conveyor Lubricants",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "C] Conveyor Lubricants",
+    description: "Soap & silicone-free chain lubes",
+  },
+  {
+    id: "process-water-treatment",
+    slug: "process-water-treatment",
+    name: "Process Water Treatment",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "G] Process Water Treatment Products",
+    description: "Boilers, steam & cooling towers",
+  },
+  {
+    id: "drilling-additives",
+    slug: "drilling-additives",
+    name: "Drilling Additives",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "E] Drilling Industry",
+    description: "Industrial drilling foamers & polymers",
+  },
+  {
+    id: "on-site-consultancy",
+    slug: "on-site-consultancy",
+    name: "On-Site Consultancy",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "H] Chemical Application Consultancy",
+    description: "Hygiene audits & dosing validation",
+  },
+];
+
+export const UNIFIED_TAGS = [
+  "dairy",
+  "brewery",
+  "stainless-steel",
+  "biofilm",
+  "scale-removal",
+  "food-safety",
+  "cost-optimization",
+  "hospitality",
+  "water-treatment",
+] as const;
+===== END: src/features/catalog/taxonomy.ts =====
+
+===== START: src/features/catalog/schema.ts =====
+import { z } from "zod";
+import { UNIFIED_CATEGORIES } from "./taxonomy";
+
+export const PACK_SIZE_VALUES = [
+  "0.5Ltrs",
+  "2Ltrs",
+  "5Ltrs",
+  "20Ltrs",
+  "200Ltrs",
+  "10Kgs",
+  "15Kgs",
+  "20Kgs",
+  "Bulk / IBC",
+  "Custom Dosage Program",
+] as const;
+
+export const SURFACE_VALUES = [
+  "Stainless Steel",
+  "Aluminum",
+  "Mild Steel",
+  "PET / Glass / Cans",
+  "PE-Cotton",
+  "Ceramic & Porcelain",
+  "PVC / Drains",
+] as const;
+
+export const CATEGORY_VALUES = UNIFIED_CATEGORIES.map((c) => ({
+  id: c.slug,
+  label: c.name,
+}));
+
+export const VerifiedDosingRowSchema = z.object({
+  application: z.string(),
+  ratioOrRange: z.string(),
+  notes: z.string().optional(),
+});
+
+export const ProductFactSheetSchema = z.object({
+  slug: z.string(),
+  code: z.string(),
+  canonicalName: z.string(),
+  searchAliases: z.array(z.string()),
+  categoryId: z.string(),
+  categoryLabel: z.string(),
+  tags: z.array(z.string()).default([]),
+  featuredForMenu: z.boolean().optional(),
+  shortSummary: z.string(),
+  activeChemistry: z.string(),
+  applicationMode: z.enum([
+    "Concentrate (On-Site Dosing Validation)",
+    "Undiluted Application (Ready-to-Use)",
+    "Custom Water Treatment Program",
+  ]),
+  keyBenefits: z.array(z.string()),
+  applications: z.array(
+    z.object({
+      area: z.string(),
+      targetSoilOrPurpose: z.string(),
+      method: z.string(),
+    })
+  ),
+  safeSurfaces: z.array(z.enum(SURFACE_VALUES)),
+  avoidSurfaces: z.array(z.string()),
+  packSizes: z.array(z.enum(PACK_SIZE_VALUES)),
+  ppeSummary: z.string(),
+  storageNote: z.string(),
+  sdsUrl: z.string().nullable(),
+  tdsPdfUrl: z.string().nullable().optional(),
+  productSpecs: z
+    .object({
+      appearance: z.string(),
+      solubility: z.string(),
+      density: z.string().optional(),
+      ph: z.string(),
+    })
+    .optional(),
+  firstAid: z
+    .object({
+      external: z.string(),
+      eyes: z.string(),
+      internal: z.string(),
+    })
+    .optional(),
+  verifiedDosingSpecs: z.array(VerifiedDosingRowSchema).optional(),
+});
+
+export type PackSize = (typeof PACK_SIZE_VALUES)[number];
+export type SurfaceMaterial = (typeof SURFACE_VALUES)[number];
+export type ProductFactSheet = z.infer<typeof ProductFactSheetSchema>;
+===== END: src/features/catalog/schema.ts =====
+
+===== START: src/features/catalog/products-data.ts =====
+import { ProductFactSheetSchema, type ProductFactSheet } from "./schema";
+
+const RAW_PRODUCTS: Array<zInput> = [
+  {
+    slug: "alkatex-g",
+    code: "72003",
+    canonicalName: "Alkatex G",
+    searchAliases: ["Alkatex", "ALKATEX"],
+    categoryId: "cip-sip-sanitizers",
+    categoryLabel: "CIP & SIP Sanitizers",
+    tags: ["dairy", "brewery", "stainless-steel", "cost-optimization"],
+    featuredForMenu: true,
+    shortSummary:
+      "Heavy-duty low-foam alkaline CIP detergent formulated for dairy, brewery, and food processing lines.",
+    activeChemistry: "Caustic Alkaline CIP Detergent with Sequestering Agents",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Removes protein, fat, and baked-on organic soil in closed circuits",
+      "Hard-water tolerant sequestration prevents scale deposition",
+      "Free-rinsing, low-foam profile for high-turbulence CIP circulation",
+      "Low cost-in-use validated via plant titration checks",
+    ],
+    applications: [
+      {
+        area: "Dairy Pasteurizers & Milk Lines",
+        targetSoilOrPurpose: "Milk fat, protein film & organic deposits",
+        method: "Automated or batch CIP circulation",
+      },
+      {
+        area: "Brewery & Beverage Tanks",
+        targetSoilOrPurpose: "Fermentation soil & wort residues",
+        method: "Closed-vessel CIP spray ball wash",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PET / Glass / Cans"],
+    avoidSurfaces: ["Aluminum", "Zinc & Galvanized Steel", "Tin"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Corrosive alkali. Wear chemical splash goggles, protective apron, and nitrile/rubber gloves.",
+    storageNote:
+      "Store upright in original sealed HDPE container away from strong acids.",
+    sdsUrl: null,
+  },
+  {
+    slug: "supacid-pn",
+    code: "72018",
+    canonicalName: "Supacid PN",
+    searchAliases: ["Supacid", "SUPACIDÂ®"],
+    categoryId: "cip-sip-sanitizers",
+    categoryLabel: "CIP & SIP Sanitizers",
+    tags: ["dairy", "brewery", "scale-removal", "stainless-steel"],
+    shortSummary:
+      "Concentrated acid descaler for removing milk stone, beer stone, and mineral scale in CIP circuits.",
+    activeChemistry: "Phosphoric / Nitric Acid CIP Descaler",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Rapidly dissolves calcium, magnesium, and milk-stone scale",
+      "Passivates and brightens food-grade stainless-steel pipelines",
+      "Low-foaming for uninterrupted CIP pump pressure",
+    ],
+    applications: [
+      {
+        area: "Heat Exchangers & Evaporators",
+        targetSoilOrPurpose: "Milk stone, beer stone & hard-water scale",
+        method: "Periodic acid CIP descaling step",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PVC / Drains"],
+    avoidSurfaces: ["Mild Steel", "Aluminum", "Marble / Terrazzo"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Corrosive acid. Wear face shield/goggles, acid-resistant gloves, and boots.",
+    storageNote: "Keep tightly closed in cool ventilated store; segregate from alkalis.",
+    sdsUrl: null,
+  },
+  {
+    slug: "paraxyl-ls",
+    code: "72009",
+    canonicalName: "Paraxyl LS",
+    searchAliases: ["Paraxyl"],
+    categoryId: "cip-sip-sanitizers",
+    categoryLabel: "CIP & SIP Sanitizers",
+    tags: ["dairy", "brewery", "food-safety", "biofilm"],
+    shortSummary:
+      "Broad-spectrum peracetic acid terminal sanitizer for food, dairy, and beverage CIP/SIP systems.",
+    activeChemistry: "Stabilized Peracetic Acid (PAA) & Hydrogen Peroxide",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Effective cold-water sanitization across bacteria, yeast, and mold",
+      "Decomposes cleanly into water, oxygen, and acetic acid",
+      "Non-foaming formula suited for automated CIP dosing",
+    ],
+    applications: [
+      {
+        area: "Aseptic Fillers & Bottling Lines",
+        targetSoilOrPurpose: "Terminal microbial sanitization (SIP)",
+        method: "Closed-loop cold rinse sanitization",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PET / Glass / Cans", "Ceramic & Porcelain"],
+    avoidSurfaces: ["Mild Steel", "Copper & Brass"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Oxidizing corrosive liquid. Wear goggles, chemical gloves, and ensure ventilation.",
+    storageNote:
+      "Store upright in vented original jerrycan away from heat and direct sunlight.",
+    sdsUrl: null,
+  },
+  {
+    slug: "hc-duo",
+    code: "72004",
+    canonicalName: "HC Duo",
+    searchAliases: ["HC-Duo"],
+    categoryId: "cip-sip-sanitizers",
+    categoryLabel: "CIP & SIP Sanitizers",
+    tags: ["dairy", "biofilm", "food-safety"],
+    shortSummary:
+      "Chlorinated alkaline cleaner for rapid fat, protein, and biofilm removal.",
+    activeChemistry: "Chlorinated Alkaline Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Combines alkaline grease cutting with chlorine protein destaining",
+      "Controls odors and biofilm in meat, poultry, and dairy plants",
+    ],
+    applications: [
+      {
+        area: "Abattoirs, Meat, Poultry & Dairy Lines",
+        targetSoilOrPurpose: "Blood, protein, animal fats & surface biofilm",
+        method: "CIP or open-plant wash",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PVC / Drains"],
+    avoidSurfaces: ["Aluminum", "Mild Steel", "Soft Metals"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary:
+      "Corrosive. Never mix with acids (releases chlorine gas). Wear goggles & gloves.",
+    storageNote: "Store cool and shaded away from acids and reducing agents.",
+    sdsUrl: null,
+  },
+  {
+    slug: "adox-19",
+    code: "72013",
+    canonicalName: "Adox 19",
+    searchAliases: ["Adox-19"],
+    categoryId: "foam-cleaning-cop",
+    categoryLabel: "Foam Cleaning (COP)",
+    tags: ["dairy", "food-safety", "stainless-steel"],
+    featuredForMenu: true,
+    shortSummary:
+      "Corrosion-inhibited alkaline foam cleaning detergent for daily use in Food, Beverage, Poultry, and Dairy industries.",
+    activeChemistry: "Corrosion-Inhibited Alkaline Foam Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Excellent removal of fat, grease, and protein residue",
+      "Dense, clinging foam with built-in scale control",
+      "Economical in-use across tanks, conveyors, floors, and walls",
+    ],
+    applications: [
+      {
+        area: "Exteriors of Tanks, Fillers, Conveyors & Walls",
+        targetSoilOrPurpose: "Fat, grease & protein residues",
+        method: "Rinse surfaces, apply Adox-19 manually or via foaming unit (5â€“10 mins at 55Â°C)",
+      },
+    ],
+    verifiedDosingSpecs: [
+      { application: "Light soil", ratioOrRange: "2.5% v/v", notes: "5â€“10 mins at 55Â°C" },
+      { application: "Medium soil", ratioOrRange: "5.0% v/v", notes: "5â€“10 mins at 55Â°C" },
+      { application: "Heavy soiling", ratioOrRange: "8.0% v/v", notes: "5â€“10 mins at 55Â°C" },
+    ],
+    productSpecs: {
+      appearance: "Brown liquid",
+      solubility: "Miscible in water (20Â°C)",
+      density: "1.25 â€“ 1.35 g/cmÂ³ (20Â°C)",
+      ph: "12.2 â€“ 12.8 (1% Sol. at 20Â°C)",
+    },
+    firstAid: {
+      external: "Immediately flush skin with plenty of cool running water for at least 5 minutes.",
+      eyes: "Flush with plenty of cool running water for at least 5 minutes holding eyelids apart. Seek medical attention immediately.",
+      internal: "If swallowed, do not induce vomiting. Rinse mouth and seek medical attention.",
+    },
+    safeSurfaces: ["Stainless Steel"],
+    avoidSurfaces: ["Aluminium", "Galvanised Steel"],
+    packSizes: ["5Ltrs", "20Ltrs", "200Ltrs"],
+    ppeSummary:
+      "Highly alkaline. Wear goggles/face shield, rubber gloves, rubber boots, and plastic apron or overall.",
+    storageNote: "Store upright in original sealed container away from strong acids.",
+    sdsUrl: null,
+    tdsPdfUrl: null,
+  },
+  {
+    slug: "drytexx-sp10",
+    code: "72012",
+    canonicalName: "DryTexx SP10",
+    searchAliases: ["DryTexx SPF", "DRYTEXX SPF"],
+    categoryId: "conveyor-lubricants",
+    categoryLabel: "Conveyor Lubricants",
+    tags: ["food-safety", "stainless-steel"],
+    shortSummary:
+      "Fast-evaporating, ready-to-use dry lubricant & sanitizer engineered for low-moisture processing lines.",
+    activeChemistry: "Rapid-Evaporation Dry Conveyor Sanitizer",
+    applicationMode: "Undiluted Application (Ready-to-Use)",
+    keyBenefits: [
+      "Undiluted application â€” eliminates water introduction in dry processing zones",
+      "Evaporates rapidly leaving zero residue on belts, slicers, and scales",
+      "Ideal between allergen or SKU changeovers",
+    ],
+    applications: [
+      {
+        area: "Bakery, Milling, Confectionery & Dry Pack",
+        targetSoilOrPurpose: "Dry conveyor hygiene where water cannot be used",
+        method: "Apply undiluted onto clean surfaces",
+      },
+    ],
+    safeSurfaces: [
+      "Stainless Steel",
+      "Aluminum",
+      "Mild Steel",
+      "PET / Glass / Cans",
+      "Ceramic & Porcelain",
+    ],
+    avoidSurfaces: ["Unsealed Acrylics (spot-test plastics first)"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Flammable liquid. Keep away from ignition sources; use eye protection.",
+    storageNote: "Store in cool, dry, well-ventilated flammable-safe cabinet.",
+    sdsUrl: null,
+  },
+  {
+    slug: "lubrasol-sp",
+    code: "72005",
+    canonicalName: "Lubrasol SP",
+    searchAliases: ["Lubrasol"],
+    categoryId: "conveyor-lubricants",
+    categoryLabel: "Conveyor Lubricants",
+    tags: ["brewery", "cost-optimization", "stainless-steel"],
+    featuredForMenu: true,
+    shortSummary:
+      "High-slip synthetic conveyor chain lubricant protecting PET bottles, glass, and stainless slats.",
+    activeChemistry: "Soap-Free & Silicone-Free Synthetic Conveyor Lubricant",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Prevents stress cracking on PET bottles in high-speed filling lines",
+      "Eliminates soap-scum buildup on drip trays and floor chains",
+      "Low friction coefficient lowers conveyor motor power draw",
+    ],
+    applications: [
+      {
+        area: "Beverage Bottling & Crate Conveyors",
+        targetSoilOrPurpose: "Chain friction, bottle tipping & wear",
+        method: "Automated central spray nozzle lubrication",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PET / Glass / Cans", "PVC / Drains"],
+    avoidSurfaces: ["Avoid direct contact with raw unsealed food product"],
+    packSizes: ["20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear safety glasses and gloves during drum changeovers.",
+    storageNote: "Keep drums sealed when not connected to dosing manifold.",
+    sdsUrl: null,
+  },
+  {
+    slug: "drain-max-gc",
+    code: "72019",
+    canonicalName: "Drain-Max GC",
+    searchAliases: ["Drain-Max", "DRAIN-MAX"],
+    categoryId: "housekeeping",
+    categoryLabel: "Housekeeping",
+    tags: ["biofilm", "food-safety", "hospitality"],
+    featuredForMenu: true,
+    shortSummary:
+      "Bio-enzymatic drain and grease-trap maintainer that digests fats, oils, and organic buildup.",
+    activeChemistry: "Multi-Strain Bio-Enzymatic Formulation",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Digests FOG (fats, oils, grease) to keep plant & kitchen drains free-flowing",
+      "Eliminates foul drain odors at the biological source",
+      "Non-corrosive to PVC, stainless steel, and concrete drain lines",
+    ],
+    applications: [
+      {
+        area: "Commercial Kitchens & Food Plant Drains",
+        targetSoilOrPurpose: "Grease traps, floor gullies & organic slime",
+        method: "Direct end-of-shift drain dosing",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PVC / Drains", "Ceramic & Porcelain", "Mild Steel"],
+    avoidSurfaces: ["Do not dose simultaneously with strong bleach/disinfectants"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Wash hands after handling; wear standard utility gloves.",
+    storageNote: "Store at ambient temperature away from direct heat.",
+    sdsUrl: null,
+  },
+  {
+    slug: "grisol-10",
+    code: "72017",
+    canonicalName: "Grisol 10",
+    searchAliases: ["Grisol", "GRISOL"],
+    categoryId: "housekeeping",
+    categoryLabel: "Housekeeping",
+    tags: ["hospitality", "stainless-steel"],
+    shortSummary:
+      "Heavy-duty degreaser for ovens, range hoods, grills, and carbonized kitchen equipment.",
+    activeChemistry: "High-Alkalinity Solvent-Assisted Degreaser",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Penetrates carbonized grease on ovens and fryer surrounds",
+      "Reduces manual scrubbing labor in commercial kitchens",
+    ],
+    applications: [
+      {
+        area: "Ovens, Grills & Extraction Canopies",
+        targetSoilOrPurpose: "Carbonized fats & baked-on cooking oils",
+        method: "Spray/brush application followed by potable rinse",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain"],
+    avoidSurfaces: ["Aluminum", "Painted Surfaces"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Corrosive. Wear chemical goggles, apron, and nitrile gloves.",
+    storageNote: "Store tightly sealed away from heat and acids.",
+    sdsUrl: null,
+  },
+  {
+    slug: "alpur-hand-clean",
+    code: "72001",
+    canonicalName: "Alpur Hand Clean",
+    searchAliases: ["Alpur Handclean", "ALPUR HANDCLEAN", "Handsant FF"],
+    categoryId: "personal-hygiene",
+    categoryLabel: "Personal Hygiene",
+    tags: ["food-safety", "hospitality"],
+    featuredForMenu: true,
+    shortSummary:
+      "Fragrance-free antibacterial liquid hand soap tailored for food handling and clinical wash stations.",
+    activeChemistry: "Emollient Antibacterial Surfactant Blend",
+    applicationMode: "Undiluted Application (Ready-to-Use)",
+    keyBenefits: [
+      "Taint-free formulation safe for food processing personnel",
+      "Added skin conditioners prevent dryness during frequent washing",
+      "Compatible with wall-mounted bulk soap dispensers",
+    ],
+    applications: [
+      {
+        area: "Food Processing Entries & Healthcare Wards",
+        targetSoilOrPurpose: "Routine hygienic handwashing",
+        method: "Dispense undiluted onto wet hands, lather & rinse",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "Ceramic & Porcelain", "PVC / Drains"],
+    avoidSurfaces: ["For external handwashing use only"],
+    packSizes: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
+    ppeSummary: "Non-hazardous under normal handwashing use. Rinse eyes if splashed.",
+    storageNote: "Store in clean dry room away from freezing temperatures.",
+    sdsUrl: null,
+  },
+  {
+    slug: "pride-multiplus",
+    code: "72006",
+    canonicalName: "Pride Multiplus",
+    searchAliases: ["Pride Multplus", "PRIDE MULTPLUS", "Topmax DP"],
+    categoryId: "warewashing",
+    categoryLabel: "Warewashing",
+    tags: ["hospitality", "cost-optimization"],
+    featuredForMenu: true,
+    shortSummary:
+      "Concentrated commercial warewashing detergent delivering spotless dishware at low cost-in-use.",
+    activeChemistry: "Concentrated Alkaline Warewashing Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Cuts grease and starch rapidly in commercial dishwashers",
+      "Prevents scale buildup on heating elements in hard water",
+      "Economical concentrated formula reduces drum change frequency",
+    ],
+    applications: [
+      {
+        area: "Hotels, Restaurants & Hospital Kitchens",
+        targetSoilOrPurpose: "Food soils on crockery, cutlery & glassware",
+        method: "Automated dishwasher dosing pump",
+      },
+    ],
+    safeSurfaces: ["Stainless Steel", "PET / Glass / Cans", "Ceramic & Porcelain"],
+    avoidSurfaces: ["Aluminum", "Silverware / Soft Metals"],
+    packSizes: ["5Ltrs", "20Ltrs"],
+    ppeSummary: "Alkaline irritant/corrosive. Wear gloves & eye protection on hookup.",
+    storageNote: "Store upright in dry kitchen chemical bay.",
+    sdsUrl: null,
+  },
+  {
+    slug: "tidex-super-50",
+    code: "72007",
+    canonicalName: "Tidex Super 50",
+    searchAliases: ["Adox Destainer", "Laundry Regain"],
+    categoryId: "commercial-laundry",
+    categoryLabel: "Commercial Laundry",
+    tags: ["hospitality", "cost-optimization"],
+    featuredForMenu: true,
+    shortSummary:
+      "High-performance commercial laundry detergent for hospitality bed linen and hospital textiles.",
+    activeChemistry: "Built Enzymatic Commercial Laundry Detergent",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Lifts stubborn food, grease, and clinical stains without fiber damage",
+      "Safe on white and colorfast cotton and poly-cotton linen",
+    ],
+    applications: [
+      {
+        area: "Hotel & Hospital On-Premise Laundries",
+        targetSoilOrPurpose: "Organic linen stains & graying prevention",
+        method: "Automated or manual mainwash stage",
+      },
+    ],
+    safeSurfaces: ["PE-Cotton", "Stainless Steel"],
+    avoidSurfaces: ["Wool", "Silk", "Nylon"],
+    packSizes: ["20Ltrs", "20Kgs"],
+    ppeSummary: "Wear safety goggles and gloves when handling concentrate.",
+    storageNote: "Store upright in sealed container away from heat.",
+    sdsUrl: null,
+  },
+  {
+    slug: "boilerguard-bg-63",
+    code: "72041",
+    canonicalName: "Boilerguard BG 63",
+    searchAliases: ["Boilerguard 63", "BG 63"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment", "scale-removal", "cost-optimization"],
+    featuredForMenu: true,
+    shortSummary:
+      "Multifunctional boiler water treatment protecting against scale, sludge, and dissolved oxygen pitting.",
+    activeChemistry: "Polymer Dispersant & Oxygen Scavenger Blend",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Controls calcium/magnesium scale to preserve boiler heat transfer efficiency",
+      "Scavenges dissolved oxygen to stop pitting corrosion in boiler tubes",
+      "Maintains clean suspended sludge for efficient bottom blowdown",
+    ],
+    applications: [
+      {
+        area: "Industrial Steam & Hot-Water Boilers",
+        targetSoilOrPurpose: "Scale inhibition & oxygen corrosion control",
+        method: "Proportional dosing to boiler feedwater tank after water analysis",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Not for direct potable drinking water without engineer approval"],
+    packSizes: ["Custom Dosage Program", "20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear eye protection and chemical gloves during feed-tank dosing.",
+    storageNote: "Store cool and shaded; consult Elab water engineer for dosage control.",
+    sdsUrl: null,
+  },
+  {
+    slug: "boilerguard-bg-72",
+    code: "72042",
+    canonicalName: "Boilerguard BG 72",
+    searchAliases: ["Boilerguard 72", "BG 72"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment", "scale-removal"],
+    shortSummary:
+      "High-pressure boiler internal treatment formulated for hardness sequestration and alkalinity control.",
+    activeChemistry: "Phosphate / Polymer Boiler Conditioning Treatment",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Prevents hard-scale crystallization on high-heat-flux boiler surfaces",
+      "Tailored to raw and softened feedwater profiles",
+    ],
+    applications: [
+      {
+        area: "Medium & High-Pressure Steam Boilers",
+        targetSoilOrPurpose: "Hardness control & internal boiler conditioning",
+        method: "Continuous dosing regulated by weekly boiler water testing",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Aluminum"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Wear goggles and nitrile gloves when connecting dosing pumps.",
+    storageNote: "Keep drum sealed; store indoors away from frost.",
+    sdsUrl: null,
+  },
+  {
+    slug: "steamguard-301",
+    code: "72043",
+    canonicalName: "Steamguard 301",
+    searchAliases: ["Steamguard"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment"],
+    shortSummary:
+      "Volatile neutralizing amine protecting steam condensate return lines from carbonic acid corrosion.",
+    activeChemistry: "Neutralizing Condensate Amine",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Neutralizes corrosive carbonic acid throughout steam distribution & return lines",
+      "Reduces iron pickup and extends heat-exchanger life",
+    ],
+    applications: [
+      {
+        area: "Steam Headers & Condensate Return Piping",
+        targetSoilOrPurpose: "Low-pH carbonic acid corrosion protection",
+        method: "Feedwater or steam header dosing per condensate pH target",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Avoid overdosing near copper alloys without Lab audit"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Use chemical goggles, gloves, and adequate ventilation.",
+    storageNote: "Store in tightly sealed drums away from oxidizers.",
+    sdsUrl: null,
+  },
+  {
+    slug: "alkaboast-825",
+    code: "72044",
+    canonicalName: "Alkaboast 825",
+    searchAliases: ["Alkaboast"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment", "scale-removal"],
+    shortSummary:
+      "Alkalinity booster maintaining optimal boiler water pH to passivate steel and prevent silica scale.",
+    activeChemistry: "Concentrated Boiler Alkalinity Builder",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Maintains protective alkaline passivating film on boiler steel",
+      "Keeps silica soluble during boiler concentration cycles",
+    ],
+    applications: [
+      {
+        area: "Low-Alkalinity Boiler Feedwater Systems",
+        targetSoilOrPurpose: "pH & P/M-alkalinity correction",
+        method: "Dosed into feedwater tank based on Elab titration schedule",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Aluminum", "Zinc"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Corrosive alkali. Wear goggles, face shield, and chemical gloves.",
+    storageNote: "Store segregated from acids.",
+    sdsUrl: null,
+  },
+  {
+    slug: "coltreat-eccpa",
+    code: "72045",
+    canonicalName: "Coltreat ECCPA",
+    searchAliases: ["Coltreat"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment", "scale-removal", "cost-optimization"],
+    shortSummary:
+      "Cooling tower scale and corrosion inhibitor preserving condenser heat-exchange efficiency.",
+    activeChemistry: "Phosphonate / Azole Scale & Multi-Metal Corrosion Inhibitor",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Inhibits calcium carbonate scale in recirculating cooling circuits",
+      "Protects mild steel, copper, and stainless condenser bundles",
+    ],
+    applications: [
+      {
+        area: "Evaporative Cooling Towers & Chillers",
+        targetSoilOrPurpose: "Scale & corrosion control at higher cycles of concentration",
+        method: "Continuous metered dosing into cooling sump",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel", "PVC / Drains"],
+    avoidSurfaces: ["Do not discharge untreated concentrated bleed directly to storm drains"],
+    packSizes: ["Custom Dosage Program", "20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear safety glasses and protective gloves.",
+    storageNote: "Keep sealed in shaded storage area.",
+    sdsUrl: null,
+  },
+  {
+    slug: "biotreat-ct-507",
+    code: "72046",
+    canonicalName: "Biotreat CT 507",
+    searchAliases: ["Biotreat 507", "Biotreat CT"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment", "biofilm"],
+    shortSummary:
+      "Non-oxidizing cooling water biocide targeting algae, slime-forming bacteria, and biofilm.",
+    activeChemistry: "Broad-Spectrum Non-Oxidizing Industrial Biocide",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Penetrates and disperses microbiological slime and algae mats",
+      "Alternates cleanly with Biotreat QT to prevent microbial resistance",
+    ],
+    applications: [
+      {
+        area: "Cooling Towers, Condensers & Process Water Sumps",
+        targetSoilOrPurpose: "Biofouling, algae & bacterial control",
+        method: "Shock-dosed on scheduled rotation",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel", "PVC / Drains"],
+    avoidSurfaces: ["Keep clear of effluent biology ponds without neutralization"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Corrosive biocide. Wear goggles, chemical gloves, and protective apron.",
+    storageNote: "Store locked and clearly labeled in cool chemical store.",
+    sdsUrl: null,
+  },
+  {
+    slug: "biotreat-qt",
+    code: "72047",
+    canonicalName: "Biotreat QT",
+    searchAliases: ["Biotreat"],
+    categoryId: "process-water-treatment",
+    categoryLabel: "Process Water Treatment",
+    tags: ["water-treatment", "biofilm"],
+    shortSummary:
+      "Quaternary ammonium cooling tower biocide and biodispersant for routine biofilm control.",
+    activeChemistry: "Cationic Quaternary Ammonium Biocide",
+    applicationMode: "Custom Water Treatment Program",
+    keyBenefits: [
+      "Breaks surface tension to strip algae and slime from cooling fill",
+      "Paired with Biotreat CT 507 in dual-biocide rotation programs",
+    ],
+    applications: [
+      {
+        area: "Industrial Cooling Towers & Air Washers",
+        targetSoilOrPurpose: "Algae, slime & microbiological fouling",
+        method: "Alternating shock dose per Elab water program",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel", "PVC / Drains"],
+    avoidSurfaces: ["Toxic to aquatic life; follow plant effluent SOP"],
+    packSizes: ["Custom Dosage Program", "20Ltrs"],
+    ppeSummary: "Wear splash goggles and nitrile gloves during handling.",
+    storageNote: "Keep upright and sealed out of direct sun.",
+    sdsUrl: null,
+  },
+  {
+    slug: "drill-dex",
+    code: "73001",
+    canonicalName: "Drill Dex",
+    searchAliases: ["DrillDex", "Elab BoreFoam"],
+    categoryId: "drilling-additives",
+    categoryLabel: "Drilling Additives",
+    tags: ["cost-optimization"],
+    featuredForMenu: true,
+    shortSummary:
+      "High-stability industrial drilling foamer and borehole additive engineered for geotechnical and water drilling.",
+    activeChemistry: "High-Expansion Drilling Foamer & Polymer Additive",
+    applicationMode: "Concentrate (On-Site Dosing Validation)",
+    keyBenefits: [
+      "Stabilizes borehole walls and lifts cuttings cleanly at lower air pressure",
+      "Biodegradable surfactant system suitable for water-well drilling",
+    ],
+    applications: [
+      {
+        area: "Borehole & Geotechnical Air/Foam Drilling",
+        targetSoilOrPurpose: "Cuttings lift, dust suppression & borehole stability",
+        method: "Injected into drilling fluid/air stream",
+      },
+    ],
+    safeSurfaces: ["Mild Steel", "Stainless Steel"],
+    avoidSurfaces: ["Avoid mixing with strong acids"],
+    packSizes: ["20Ltrs", "200Ltrs"],
+    ppeSummary: "Wear safety glasses and utility gloves during mixing.",
+    storageNote: "Store upright in sealed containers away from frost.",
+    sdsUrl: null,
+  },
+];
+
+type zInput = Omit<ProductFactSheet, "tags"> & { tags?: string[] };
+
+export const PRODUCTS: ProductFactSheet[] = RAW_PRODUCTS.map((p) =>
+  ProductFactSheetSchema.parse(p)
+);
+
+export function getProductBySlug(slug: string): ProductFactSheet | undefined {
+  return PRODUCTS.find((p) => p.slug === slug);
+}
+===== END: src/features/catalog/products-data.ts =====
+
+===== START: src/components/catalog/ProductCatalogueClient.tsx =====
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Filter, Search, ShieldCheck, ShoppingBag, X } from "lucide-react";
+import { CurrentYear } from "@/components/ui/CurrentYear";
+import {
+  CATEGORY_VALUES,
+  PACK_SIZE_VALUES,
+  SURFACE_VALUES,
+  type PackSize,
+  type ProductFactSheet,
+  type SurfaceMaterial,
+} from "@/features/catalog/schema";
+import { filterProducts } from "@/features/catalog/search";
+import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
+import { debounce } from "@/lib/debounce";
+
+interface ProductCatalogueClientProps {
+  products: ProductFactSheet[];
+}
+
+export function ProductCatalogueClient({ products }: ProductCatalogueClientProps) {
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams.get("category") ?? "";
+  return (
+    <CatalogueInner
+      key={initialCategory || "__all__"}
+      products={products}
+      initialCategory={initialCategory}
+    />
+  );
+}
+
+function CatalogueInner({
+  products,
+  initialCategory,
+}: {
+  products: ProductFactSheet[];
+  initialCategory: string;
+}) {
+  const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { addItem } = useQuoteBasket();
+
+  const [rawQuery, setRawQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [selectedSurfaces, setSelectedSurfaces] = useState<SurfaceMaterial[]>([]);
+  const [selectedPack, setSelectedPack] = useState<PackSize | "">("");
+  const [cardPackChoices, setCardPackChoices] = useState<Record<string, PackSize>>({});
+
+  const updateDebouncedQuery = useMemo(
+    () => debounce((next: string) => setDebouncedQuery(next), 250),
+    []
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      updateDebouncedQuery.cancel();
+    };
+  }, [updateDebouncedQuery]);
+
+  const handleQueryChange = (value: string) => {
+    setRawQuery(value);
+    updateDebouncedQuery(value);
+  };
+
+  const handleSelectCategory = (categorySlug: string) => {
+    setSelectedCategory(categorySlug);
+    setSelectedSurfaces([]);
+    setSelectedPack("");
+    setRawQuery("");
+    setDebouncedQuery("");
+    router.replace(categorySlug ? `/products?category=${categorySlug}` : "/products");
+  };
+
+  const toggleSurface = (surface: SurfaceMaterial) => {
+    setSelectedSurfaces((prev) =>
+      prev.includes(surface)
+        ? prev.filter((item) => item !== surface)
+        : [...prev, surface]
+    );
+  };
+
+  const clearAll = () => {
+    handleSelectCategory("");
+  };
+
+  const filtered = useMemo(
+    () =>
+      filterProducts(products, {
+        query: debouncedQuery,
+        category: selectedCategory,
+        surfaces: selectedSurfaces,
+        packSize: selectedPack,
+      }),
+    [products, debouncedQuery, selectedCategory, selectedSurfaces, selectedPack]
+  );
+
+  const activeCategoryLabel =
+    CATEGORY_VALUES.find((c) => c.id === selectedCategory)?.label ?? null;
+
+  return (
+    <div className="bg-(--color-surface) pb-16">
+      <section className="border-b border-(--color-border) bg-white py-8">
+        <div className="mx-auto flex max-w-360 flex-col gap-4 px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+          <div>
+            <h1 className="text-2xl font-bold text-(--color-text) sm:text-4xl">
+              {activeCategoryLabel
+                ? activeCategoryLabel
+                : (
+                  <>
+                    <CurrentYear /> Chemical Product Catalogue
+                  </>
+                )}
+            </h1>
+            <p className="mt-1 text-sm text-(--color-muted)">
+              Showing {filtered.length} of {products.length} standardized formulations Â·
+              Matches container labels &amp; catalogue aliases
+            </p>
+          </div>
+
+          <div className="relative w-full lg:max-w-md">
+            <Search
+              className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-(--color-muted)"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={rawQuery}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              placeholder="Search label, alias, or code (e.g. DryTexx SP10, Alkatex, Adox 19)..."
+              aria-label="Search chemical products"
+              className="min-h-11 w-full rounded-md border border-(--color-border) bg-(--color-surface) pr-16 pl-10 text-sm text-(--color-text) placeholder:text-(--color-muted)"
+            />
+            <kbd className="pointer-events-none absolute top-2.5 right-3 rounded border border-(--color-border) bg-white px-1.5 py-0.5 font-mono text-[11px] text-(--color-muted)">
+              Ctrl+K
+            </kbd>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto mt-8 grid max-w-360 gap-6 px-6 lg:grid-cols-12 lg:px-8">
+        {/* Left Filter Sidebar */}
+        <aside className="rounded-xl border border-(--color-border) bg-white p-5 lg:col-span-3 lg:self-start">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-base font-bold text-(--color-text)">
+              <Filter className="h-4 w-4 text-(--color-brand-blue)" aria-hidden="true" />
+              Filter Catalogue
+            </h2>
+            {(selectedCategory || selectedSurfaces.length > 0 || selectedPack || rawQuery) && (
+              <button
+                type="button"
+                onClick={clearAll}
+                data-hint="Reset all catalogue search filters"
+                className="text-xs font-semibold text-(--color-primary) hover:underline"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <p className="text-xs font-bold tracking-wider text-(--color-muted) uppercase">
+              Product Category
+            </p>
+            <div className="mt-2 space-y-1">
+              <button
+                type="button"
+                onClick={() => handleSelectCategory("")}
+                className={`flex min-h-10 w-full items-center rounded-md px-2.5 text-left text-sm ${
+                  selectedCategory === ""
+                    ? "bg-(--color-nav-active-bg) font-bold text-(--color-nav-active-ink)"
+                    : "text-(--color-text) hover:bg-(--color-surface)"
+                }`}
+              >
+                All Categories
+              </button>
+              {CATEGORY_VALUES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(cat.id)}
+                  className={`flex min-h-10 w-full items-center rounded-md px-2.5 text-left text-sm ${
+                    selectedCategory === cat.id
+                      ? "bg-(--color-nav-active-bg) font-bold text-(--color-nav-active-ink)"
+                      : "text-(--color-text) hover:bg-(--color-surface)"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 border-t border-(--color-surface-alt) pt-5">
+            <p className="text-xs font-bold tracking-wider text-(--color-muted) uppercase">
+              Safe Surface Compatibility
+            </p>
+            <div className="mt-2.5 space-y-1.5">
+              {SURFACE_VALUES.map((surface) => {
+                const active = selectedSurfaces.includes(surface);
+                return (
+                  <button
+                    key={surface}
+                    type="button"
+                    onClick={() => toggleSurface(surface)}
+                    className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm ${
+                      active
+                        ? "bg-(--color-nav-active-bg) font-semibold text-(--color-brand-navy)"
+                        : "text-(--color-text) hover:bg-(--color-surface)"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                        active
+                          ? "border-(--color-eco) bg-(--color-eco) text-white"
+                          : "border-(--color-border) bg-white"
+                      }`}
+                    >
+                      {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                    </span>
+                    {surface}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-6 border-t border-(--color-surface-alt) pt-5">
+            <p className="text-xs font-bold tracking-wider text-(--color-muted) uppercase">
+              Standardized Pack Size
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {PACK_SIZE_VALUES.map((pack) => {
+                const active = selectedPack === pack;
+                return (
+                  <button
+                    key={pack}
+                    type="button"
+                    onClick={() => setSelectedPack(active ? "" : pack)}
+                    className={`min-h-9 rounded-md border px-2.5 font-mono text-xs tabular-nums ${
+                      active
+                        ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) font-bold text-(--color-brand-navy)"
+                        : "border-(--color-border) bg-(--color-surface) text-(--color-text)"
+                    }`}
+                  >
+                    {pack}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Product Results Grid */}
+        <div className="lg:col-span-9">
+          {filtered.length === 0 ? (
+            <div className="rounded-xl border border-(--color-border) bg-white p-10 text-center">
+              <p className="text-base font-bold text-(--color-text)">
+                No chemical products matched &ldquo;{rawQuery || activeCategoryLabel || "your filters"}&rdquo;.
+              </p>
+              <p className="mt-2 text-sm text-(--color-muted)">
+                Try clearing filters or ask our technical team for a custom formulation.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  data-hint="Clear active search and filters"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--color-border) px-4 text-sm font-semibold text-(--color-text)"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  Clear Filters
+                </button>
+                <Link
+                  href="/contact?topic=custom"
+                  data-hint="Ask Elab for custom chemical blend"
+                  className="inline-flex min-h-11 items-center rounded-md bg-(--color-primary) px-4 text-sm font-semibold text-white"
+                >
+                  Ask a Specialist
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((product) => {
+                const activePack = cardPackChoices[product.slug] ?? product.packSizes[0];
+                return (
+                  <article
+                    key={product.slug}
+                    className="flex flex-col justify-between rounded-xl border border-(--color-border) bg-white p-5"
+                    style={{ boxShadow: "var(--shadow-sm)" }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-(--color-brand-blue)">
+                          {product.code}
+                        </span>
+                        <span className="rounded-sm bg-(--color-surface-alt) px-2 py-0.5 text-xs font-semibold text-(--color-brand-navy)">
+                          {product.categoryLabel}
+                        </span>
+                      </div>
+
+                      <h2 className="mt-3 text-base font-bold text-(--color-text)">
+                        {product.canonicalName}
+                      </h2>
+                      {product.searchAliases.length > 0 && (
+                        <p className="mt-0.5 text-xs text-(--color-muted)">
+                          Alias: {product.searchAliases.join(", ")}
+                        </p>
+                      )}
+
+                      <p className="mt-2.5 text-sm text-(--color-muted)">
+                        {product.shortSummary}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {product.safeSurfaces.slice(0, 2).map((surface) => (
+                          <span
+                            key={surface}
+                            className="inline-flex items-center gap-1 rounded-sm bg-(--color-nav-active-bg) px-2 py-0.5 text-xs font-semibold text-(--color-eco)"
+                          >
+                            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                            {surface}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {product.packSizes.map((pack) => {
+                          const selected = pack === activePack;
+                          return (
+                            <button
+                              key={pack}
+                              type="button"
+                              onClick={() =>
+                                setCardPackChoices((prev) => ({
+                                  ...prev,
+                                  [product.slug]: pack,
+                                }))
+                              }
+                              data-hint={`Select ${pack} container size`}
+                              className={`rounded-sm border px-2 py-1 font-mono text-xs tabular-nums ${
+                                selected
+                                  ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) font-bold text-(--color-brand-navy)"
+                                  : "border-(--color-border) bg-(--color-surface) text-(--color-text)"
+                              }`}
+                            >
+                              {pack}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addItem({
+                            slug: product.slug,
+                            code: product.code,
+                            canonicalName: product.canonicalName,
+                            packSize: activePack,
+                            quantity: 1,
+                          })
+                        }
+                        data-hint={`Add ${activePack} to quote basket`}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-(--color-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--color-primary-hover)"
+                      >
+                        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                        Add to Quote Basket
+                      </button>
+                      <Link
+                        href={`/products/${product.slug}`}
+                        data-hint="Open full specs and data sheet"
+                        className="inline-flex min-h-11 items-center justify-center rounded-md border border-(--color-border) bg-white px-4 text-sm font-semibold text-(--color-brand-navy) hover:border-(--color-brand-blue)"
+                      >
+                        View Fact Sheet
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+===== END: src/components/catalog/ProductCatalogueClient.tsx =====
+
+===== START: src/app/page.tsx =====
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { CategoryCarousel } from "@/components/home/CategoryCarousel";
+import { HeroSlider } from "@/components/home/HeroSlider";
+import { BLOG_POSTS, WHY_CHOOSE_ELAB } from "@/components/home/home-data";
+
+export default function HomePage() {
+  const blogEnabled = true;
+
+  return (
+    <div>
+      {/* 1. Unobstructed Hero Slider */}
+      <HeroSlider />
+
+      {/* 2. Modernized About Elab Split Section */}
+      <section className="mx-auto grid max-w-[1440px] items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
+        <div className="lg:col-span-5">
+          <div className="flex h-60 flex-col items-center justify-center rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6 text-center">
+            <span className="rounded-[6px] bg-[var(--color-brand-navy)] px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
+              THIKA PLANT &amp; QUALITY LAB
+            </span>
+            <p className="mt-4 text-base font-bold text-[var(--color-brand-navy)]">
+              Serving East African Food, Hospitality &amp; Healthcare Since 1995
+            </p>
+            <p className="mt-1 text-sm text-[var(--color-muted)]">
+              In-house titration, formulation &amp; hygiene compliance testing
+            </p>
+          </div>
+        </div>
+
+        <div className="lg:col-span-7">
+          <p className="text-xs font-bold tracking-wider text-[var(--color-brand-blue)] uppercase">
+            WHO WE ARE
+          </p>
+          <h2 className="mt-2 text-2xl font-bold text-[var(--color-text)]">
+            Precision Chemistry &amp; Infection Control Since 1995
+          </h2>
+          <p className="mt-3 text-base text-[var(--color-muted)]">
+            Elab Chemicals Ltd partners with food &amp; beverage processors, dairy
+            plants, hospitals, and institutions across Kenya through the{" "}
+            <strong className="font-semibold text-[var(--color-text)]">3Es</strong>:
+            Effective formulations, Economical cost-in-use, and Environmentally
+            friendly processes.
+          </p>
+          <Link
+            href="/about"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 text-base font-bold text-[var(--color-primary)] hover:underline"
+          >
+            Read the Elab Story
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
+      {/* 3. Scrollable Photo-Driven Products & Services Carousel */}
+      <CategoryCarousel />
+
+      {/* 4. Why Choose Elab Split Bento Grid */}
+      <section className="mx-auto grid max-w-[1440px] items-start gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
+        <div className="lg:col-span-4">
+          <h2 className="text-2xl font-bold text-[var(--color-text)]">
+            Precision Chemistry.
+            <br />
+            Measurable Savings.
+          </h2>
+          <p className="mt-3 text-sm text-[var(--color-muted)]">
+            On-site engineering support, optimal water-to-product ratios, and
+            SLA-backed hygiene programs tailored to your plant.
+          </p>
+          <Link
+            href="/about"
+            className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[var(--color-brand-blue)] px-4 text-sm font-semibold text-[var(--color-brand-blue)] hover:bg-[var(--color-nav-active-bg)]"
+          >
+            Explore Our Approach
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-8">
+          {WHY_CHOOSE_ELAB.map((item) => (
+            <div
+              key={item.title}
+              className="flex items-start gap-4 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] bg-[var(--color-nav-active-bg)] font-mono text-sm font-bold text-[var(--color-brand-blue)]">
+                {item.tag}
+              </span>
+              <div>
+                <h3 className="text-base font-bold text-[var(--color-text)]">
+                  {item.title}
+                </h3>
+                <p className="mt-1 text-sm text-[var(--color-muted)]">
+                  {item.description}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. Get Expert Consultancy Banner */}
+      <section className="bg-[var(--color-eco)] text-white">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-8 lg:px-8">
+          <div>
+            <h2 className="text-2xl font-bold">
+              Get Expert Chemical &amp; Water Consultancy
+            </h2>
+            <p className="mt-1 text-sm text-[#e6f0fa]">
+              Book a plant hygiene walkthrough or boiler feedwater analysis with
+              our Thika technical team.
+            </p>
+          </div>
+          <Link
+            href="/contact?topic=audit"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-[6px] bg-white px-6 text-base font-bold text-[var(--color-eco)] transition-opacity hover:opacity-95"
+          >
+            Book an On-Site Audit
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
+      {/* 6. Conditional Latest From Us Blog Section */}
+      {blogEnabled && (
+        <section className="bg-[var(--color-surface)] py-12">
+          <div className="mx-auto max-w-[1440px] px-6 lg:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h2 className="text-2xl font-bold text-[var(--color-text)]">
+                Latest From Us
+              </h2>
+              <Link
+                href="/blog"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[var(--color-border)] bg-white px-4 text-sm font-semibold text-[var(--color-brand-navy)] hover:border-[var(--color-brand-blue)]"
+              >
+                See All News
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-12">
+              {/* Featured */}
+              <article className="flex flex-col justify-between rounded-[12px] border border-[var(--color-border)] bg-white p-5 lg:col-span-5">
+                <div>
+                  <span className="text-xs font-bold tracking-wider text-[var(--color-eco)] uppercase">
+                    {BLOG_POSTS.featured.tag}
+                  </span>
+                  <h3 className="mt-2 text-base font-bold text-[var(--color-text)]">
+                    {BLOG_POSTS.featured.title}
+                  </h3>
+                  <p className="mt-2 text-sm text-[var(--color-muted)]">
+                    {BLOG_POSTS.featured.excerpt}
+                  </p>
+                </div>
+                <Link
+                  href={BLOG_POSTS.featured.href}
+                  className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-[var(--color-brand-blue)]"
+                >
+                  Read Article
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </article>
+
+              {/* Recent */}
+              <div className="space-y-4 lg:col-span-4">
+                {BLOG_POSTS.recent.map((post) => (
+                  <Link
+                    key={post.href}
+                    href={post.href}
+                    className="block rounded-[12px] border border-[var(--color-border)] bg-white p-4 hover:border-[var(--color-brand-blue)]"
+                  >
+                    <p className="text-xs font-semibold text-[var(--color-muted)]">
+                      {post.meta}
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-[var(--color-text)]">
+                      {post.title}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+
+              {/* Trending */}
+              <aside className="rounded-[12px] border border-[var(--color-border)] bg-white p-5 lg:col-span-3">
+                <p className="text-xs font-bold tracking-wider text-[var(--color-brand-navy)] uppercase">
+                  WHAT&apos;S TRENDING
+                </p>
+                <ul className="mt-3 space-y-2.5">
+                  {BLOG_POSTS.trending.map((guide) => (
+                    <li key={guide.href}>
+                      <Link
+                        href={guide.href}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-brand-blue)] hover:underline"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        {guide.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+===== END: src/app/page.tsx =====
+
+===== START: src/app/products/[slug]/page.tsx =====
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AlertTriangle, CheckCircle2, FileText, ShieldCheck } from "lucide-react";
+import { FactSheetActions } from "@/components/catalog/FactSheetActions";
+import { FactSheetQuoteBox } from "@/components/catalog/FactSheetQuoteBox";
+import { PRODUCTS, getProductBySlug } from "@/features/catalog/products-data";
+
+export function generateStaticParams() {
+  return PRODUCTS.map((product) => ({ slug: product.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const product = getProductBySlug(slug);
+  if (!product) {
+    return { title: "Product Not Found | Elab Chemicals Ltd" };
+  }
+  const title = `${product.canonicalName} (${product.code}) | Elab Chemicals Ltd`;
+  return {
+    title,
+    description: product.shortSummary,
+    openGraph: {
+      title,
+      description: product.shortSummary,
+      type: "article",
+      siteName: "Elab Chemicals Ltd",
+      images: [
+        {
+          url: `/api/og/product/${product.slug}`,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+  };
+}
+
+async function ProductFactSheetContent({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const product = getProductBySlug(slug);
+
+  if (!product) {
+    notFound();
+  }
+
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.canonicalName,
+    sku: product.code,
+    category: product.categoryLabel,
+    description: product.shortSummary,
+    brand: {
+      "@type": "Brand",
+      name: "Elab Chemicals Ltd",
+    },
+  };
+
+  return (
+    <div className="bg-[var(--color-surface)] pb-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+
+      {/* Top Breadcrumb + Sticky Jump Navigation */}
+      <div className="border-b border-[var(--color-border)] bg-white">
+        <div className="mx-auto max-w-[1440px] px-6 py-4 lg:px-8">
+          <nav aria-label="Breadcrumb" className="text-xs text-[var(--color-muted)]">
+            <Link href="/" className="hover:underline">
+              Home
+            </Link>{" "}
+            /{" "}
+            <Link
+              href={`/products?category=${product.categoryId}`}
+              className="hover:underline"
+            >
+              {product.categoryLabel}
+            </Link>{" "}
+            /{" "}
+            <span className="font-semibold text-[var(--color-text)]">
+              {product.canonicalName}
+            </span>
+          </nav>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+            <div className="no-print flex flex-wrap gap-2 text-sm font-semibold">
+              <a
+                href="#overview"
+                className="rounded-[6px] bg-[var(--color-nav-active-bg)] px-3 py-1.5 text-[var(--color-nav-active-ink)]"
+              >
+                #overview
+              </a>
+              <a
+                href="#applications"
+                className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              >
+                #applications
+              </a>
+              <a
+                href="#compatibility"
+                className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              >
+                #compatibility
+              </a>
+              <a
+                href="#pack-sizes"
+                className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              >
+                #pack-sizes
+              </a>
+              <a
+                href="#safety"
+                className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              >
+                #safety
+              </a>
+            </div>
+
+            <FactSheetActions
+              productName={product.canonicalName}
+              tdsPdfUrl={product.tdsPdfUrl}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="mx-auto mt-8 grid max-w-[1440px] gap-6 px-6 lg:grid-cols-12 lg:px-8">
+        <div className="space-y-6 lg:col-span-8">
+          {/* Overview */}
+          <section
+            id="overview"
+            className="rounded-[12px] border border-[var(--color-border)] bg-white p-6"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-[4px] bg-[var(--color-surface-alt)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--color-brand-navy)]">
+                CODE {product.code}
+              </span>
+              <span className="rounded-[4px] bg-[var(--color-nav-active-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-blue)]">
+                {product.applicationMode}
+              </span>
+            </div>
+
+            <h1 className="mt-3 text-2xl font-extrabold text-[var(--color-text)] sm:text-4xl">
+              {product.canonicalName}
+            </h1>
+            {product.searchAliases.length > 0 && (
+              <p className="mt-1 text-sm text-[var(--color-muted)]">
+                Catalogue / Drum Aliases: {product.searchAliases.join(", ")}
+              </p>
+            )}
+            <p className="mt-1 text-sm font-semibold text-[var(--color-brand-navy)]">
+              {product.activeChemistry}
+            </p>
+            <p className="mt-4 text-base text-[var(--color-text)]">
+              {product.shortSummary}
+            </p>
+
+            <h2 className="mt-6 text-base font-bold text-[var(--color-text)]">
+              Key Technical Benefits
+            </h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {product.keyBenefits.map((benefit) => (
+                <li
+                  key={benefit}
+                  className="flex items-start gap-2 rounded-[6px] bg-[var(--color-surface)] p-3 text-sm text-[var(--color-text)]"
+                >
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-eco)]"
+                    aria-hidden="true"
+                  />
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
+
+            {/* Physical Specifications (Rendered when verified TDS values exist) */}
+            {product.productSpecs && (
+              <div className="mt-6">
+                <h2 className="text-base font-bold text-[var(--color-text)]">
+                  Product Specification
+                </h2>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[420px] border-collapse text-left text-sm">
+                    <tbody className="divide-y divide-[var(--color-surface-alt)] rounded-[6px] border border-[var(--color-border)]">
+                      <tr>
+                        <th className="bg-[var(--color-surface)] px-4 py-2.5 font-semibold text-[var(--color-brand-navy)]">
+                          Appearance
+                        </th>
+                        <td className="px-4 py-2.5">{product.productSpecs.appearance}</td>
+                      </tr>
+                      <tr>
+                        <th className="bg-[var(--color-surface)] px-4 py-2.5 font-semibold text-[var(--color-brand-navy)]">
+                          Solubility
+                        </th>
+                        <td className="px-4 py-2.5">{product.productSpecs.solubility}</td>
+                      </tr>
+                      {product.productSpecs.density && (
+                        <tr>
+                          <th className="bg-[var(--color-surface)] px-4 py-2.5 font-semibold text-[var(--color-brand-navy)]">
+                            Density
+                          </th>
+                          <td className="px-4 py-2.5 font-mono tabular-nums">
+                            {product.productSpecs.density}
+                          </td>
+                        </tr>
+                      )}
+                      <tr>
+                        <th className="bg-[var(--color-surface)] px-4 py-2.5 font-semibold text-[var(--color-brand-navy)]">
+                          pH Value
+                        </th>
+                        <td className="px-4 py-2.5 font-mono tabular-nums">
+                          {product.productSpecs.ph}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Applications Responsive Table */}
+          <section
+            id="applications"
+            className="rounded-[12px] border border-[var(--color-border)] bg-white p-6"
+          >
+            <h2 className="text-base font-bold text-[var(--color-text)]">
+              Applications &amp; Target Soils
+            </h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-brand-navy)] uppercase">
+                    <th className="px-4 py-3">Process / Sector</th>
+                    <th className="px-4 py-3">Target Soil or Purpose</th>
+                    <th className="px-4 py-3">Application Method</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-surface-alt)]">
+                  {product.applications.map((app) => (
+                    <tr key={app.area}>
+                      <td className="px-4 py-3 font-semibold text-[var(--color-text)]">
+                        {app.area}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--color-muted)]">
+                        {app.targetSoilOrPurpose}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--color-text)]">
+                        {app.method}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {product.verifiedDosingSpecs && product.verifiedDosingSpecs.length > 0 ? (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold text-[var(--color-brand-navy)]">
+                  Verified Dosing Parameters (TDS)
+                </h3>
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[460px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-bold uppercase">
+                        <th className="px-4 py-2">Application</th>
+                        <th className="px-4 py-2">Ratio / Dosage</th>
+                        <th className="px-4 py-2">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-surface-alt)]">
+                      {product.verifiedDosingSpecs.map((row) => (
+                        <tr key={row.application}>
+                          <td className="px-4 py-2 font-medium">{row.application}</td>
+                          <td className="px-4 py-2 font-mono tabular-nums">
+                            {row.ratioOrRange}
+                          </td>
+                          <td className="px-4 py-2 text-[var(--color-muted)]">
+                            {row.notes ?? "â€”"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-muted)]">
+                <strong className="font-semibold text-[var(--color-text)]">
+                  Dosing &amp; Dilution Note:
+                </strong>{" "}
+                {product.applicationMode === "Undiluted Application (Ready-to-Use)"
+                  ? "Supplied ready-to-use for undiluted application as specified in the 2026 catalogue."
+                  : "Optimal working ratios depend on your plant water hardness, soil load, and circuit temperature. Contact Elab technical engineers for an on-site titration sheet."}
+              </div>
+            )}
+          </section>
+
+          {/* Surface Compatibility Matrix */}
+          <section
+            id="compatibility"
+            className="rounded-[12px] border border-[var(--color-border)] bg-white p-6"
+          >
+            <h2 className="text-base font-bold text-[var(--color-text)]">
+              Surface &amp; Material Compatibility
+            </h2>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {product.safeSurfaces.map((surface) => (
+                <span
+                  key={surface}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--color-nav-active-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-eco)]"
+                >
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  Safe: {surface}
+                </span>
+              ))}
+            </div>
+
+            {product.avoidSurfaces.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {product.avoidSurfaces.map((item) => (
+                  <span
+                    key={item}
+                    className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--color-amber)] bg-[#fef3c7] px-3 py-2 text-sm font-semibold text-[var(--color-amber)]"
+                  >
+                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                    Caution / Avoid: {item}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* First Aid (Rendered when verified TDS First Aid exists) */}
+          {product.firstAid && (
+            <section className="rounded-[12px] border border-[var(--color-border)] bg-white p-6">
+              <h2 className="text-base font-bold text-[var(--color-text)]">
+                First Aid Measures
+              </h2>
+              <dl className="mt-3 space-y-2.5 text-sm">
+                <div>
+                  <dt className="font-bold text-[var(--color-brand-navy)]">External</dt>
+                  <dd className="text-[var(--color-muted)]">{product.firstAid.external}</dd>
+                </div>
+                <div>
+                  <dt className="font-bold text-[var(--color-brand-navy)]">Eyes</dt>
+                  <dd className="text-[var(--color-muted)]">{product.firstAid.eyes}</dd>
+                </div>
+                <div>
+                  <dt className="font-bold text-[var(--color-brand-navy)]">Internal</dt>
+                  <dd className="text-[var(--color-muted)]">{product.firstAid.internal}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+        </div>
+
+        {/* Right Sticky Action Card */}
+        <aside className="space-y-6 lg:col-span-4">
+          <FactSheetQuoteBox product={product} />
+
+          {/* Safety & SDS Card */}
+          <div
+            id="safety"
+            className="rounded-[12px] border border-[var(--color-amber)] bg-[#fef3c7] p-5"
+          >
+            <h2 className="text-sm font-bold text-[var(--color-amber)] uppercase">
+              Safety, PPE &amp; SDS
+            </h2>
+            <p className="mt-2 text-sm text-[var(--color-text)]">
+              {product.ppeSummary}
+            </p>
+            <p className="mt-2 text-xs text-[var(--color-muted)]">
+              Storage: {product.storageNote}
+            </p>
+
+            {product.sdsUrl ? (
+              <a
+                href={product.sdsUrl}
+                data-hint="Download official Safety Data Sheet PDF"
+                className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--color-brand-navy)] px-4 text-sm font-semibold text-white"
+              >
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                Download Official SDS (PDF)
+              </a>
+            ) : (
+              <Link
+                href={`/contact?topic=sds&product=${product.slug}`}
+                data-hint="Request latest SDS from Elab lab"
+                className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--color-brand-navy)] px-4 text-sm font-semibold text-white"
+              >
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                Request Latest SDS from Lab
+              </Link>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function ProductFactSheetPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-[1440px] px-6 py-12 text-sm text-[var(--color-muted)]">
+          Loading technical fact sheet...
+        </div>
+      }
+    >
+      <ProductFactSheetContent params={params} />
+    </Suspense>
+  );
+}
+===== END: src/app/products/[slug]/page.tsx =====
+
+===== MISSING: src/app/news/[slug]/page.tsx =====
+
+===== START: src/app/blog/[slug]/page.tsx =====
+import { Suspense } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+
+async function BlogArticleContent({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const readableTitle = slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+  return (
+    <article className="mx-auto max-w-3xl px-6 py-12">
+      <Link
+        href="/blog"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[var(--color-brand-blue)]"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to Technical Notes
+      </Link>
+      <h1 className="mt-4 text-2xl font-extrabold text-[var(--color-text)] sm:text-4xl">
+        {readableTitle}
+      </h1>
+      <p className="mt-4 text-base text-[var(--color-muted)]">
+        This article slot is ready for your published Elab technical team content in Milestone 6.
+      </p>
+      <div className="mt-8 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+        <p className="text-sm font-bold text-[var(--color-brand-navy)]">
+          Need plant-specific hygiene or water analysis support?
+        </p>
+        <Link
+          href="/contact?topic=audit"
+          className="mt-3 inline-flex min-h-[44px] items-center rounded-[6px] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+        >
+          Book an On-Site Audit
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+export default function BlogArticlePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-3xl px-6 py-12 text-sm text-[var(--color-muted)]">
+          Loading article...
+        </div>
+      }
+    >
+      <BlogArticleContent params={params} />
+    </Suspense>
+  );
+}
+===== END: src/app/blog/[slug]/page.tsx =====
+
+===== START: src/features/admin/__tests__/ledger.test.ts =====
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import {
+  applyIdempotentSocialPublish,
+  countTrendingViews,
+  getSimilarArticles,
+  isAllowedSocialEmbedUrl,
+  SIXTY_DAYS_MS,
+  validateArticleForPublish,
+  type EditorialArticle,
+} from "../editorial";
+import { AppendOnlyLedger } from "../ledger";
+import {
+  canTransitionArticleStatus,
+  DEFAULT_STAFF_PERMISSIONS,
+  hasCapability,
+  SUPER_ADMIN_PERMISSIONS,
+  type RbacActor,
+} from "../rbac";
+
+describe("Five-Rule Append-Only Ledger", () => {
+  it("enforces balanced postings, monotonic seqIds, and append-only reversals", () => {
+    const ledger = new AppendOnlyLedger();
+    for (let i = 1; i <= 50; i++) {
+      const amount = BigInt(i * 5000);
+      ledger.postTransaction({
+        txGroupId: `tx-${i}`,
+        eventType: "SAMPLE_ALLOCATION",
+        actorRole: "super_admin",
+        referenceId: `RFQ-${1000 + i}`,
+        postings: [
+          { accountCode: "THIKA_STOCK", direction: "CREDIT", amountScaled: amount },
+          { accountCode: "CLIENT_SAMPLE", direction: "DEBIT", amountScaled: amount },
+        ],
+      });
+    }
+
+    const before = ledger.getAll().length;
+    ledger.reverseTransaction("tx-1", "super_admin", "tx-rev-1");
+    const all = ledger.getAll();
+    expect(all.length).toBe(before + 2);
+
+    let debits = BigInt(0);
+    let credits = BigInt(0);
+    for (let idx = 0; idx < all.length; idx++) {
+      if (idx > 0) expect(all[idx].seqId > all[idx - 1].seqId).toBe(true);
+      if (all[idx].direction === "DEBIT") debits += all[idx].amountScaled;
+      else credits += all[idx].amountScaled;
+    }
+    expect(debits).toBe(credits);
+  });
+
+  it("rejects unbalanced transactions", () => {
+    const ledger = new AppendOnlyLedger();
+    expect(() =>
+      ledger.postTransaction({
+        txGroupId: "bad-tx",
+        eventType: "SAMPLE_ALLOCATION",
+        actorRole: "super_admin",
+        referenceId: "RFQ-9999",
+        postings: [
+          { accountCode: "A", direction: "DEBIT", amountScaled: BigInt(100) },
+          { accountCode: "B", direction: "CREDIT", amountScaled: BigInt(99) },
+        ],
+      })
+    ).toThrow(/Unbalanced transaction/);
+  });
+});
+
+describe("Editorial & RBAC Property-Based Invariants (fast-check)", () => {
+  it("Property 1 (I1): Two-tier authorization safety across arbitrary staff permission tuples", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<"super_admin" | "staff">("super_admin", "staff"),
+        fc.boolean(),
+        fc.constantFrom<"requires_approval" | "direct_publish">(
+          "requires_approval",
+          "direct_publish"
+        ),
+        fc.constantFrom<"ACTIVE" | "ARCHIVED">("ACTIVE", "ARCHIVED"),
+        (role, isArticleWriter, writerPublishMode, status) => {
+          const actor: RbacActor = {
+            role,
+            status,
+            permissions:
+              role === "super_admin"
+                ? SUPER_ADMIN_PERMISSIONS
+                : { ...DEFAULT_STAFF_PERMISSIONS, isArticleWriter, writerPublishMode },
+          };
+
+          if (status === "ARCHIVED") {
+            expect(hasCapability(actor, "articles:write")).toBe(false);
+            expect(canTransitionArticleStatus(actor, "published")).toBe(false);
+            return;
+          }
+
+          if (role === "staff" && !isArticleWriter) {
+            expect(canTransitionArticleStatus(actor, "draft")).toBe(false);
+            expect(canTransitionArticleStatus(actor, "published")).toBe(false);
+          }
+
+          if (
+            role === "staff" &&
+            isArticleWriter &&
+            writerPublishMode === "requires_approval"
+          ) {
+            expect(canTransitionArticleStatus(actor, "pending_approval")).toBe(true);
+            expect(canTransitionArticleStatus(actor, "published")).toBe(false);
+          }
+
+          if (
+            role === "super_admin" ||
+            (isArticleWriter && writerPublishMode === "direct_publish")
+          ) {
+            expect(canTransitionArticleStatus(actor, "published")).toBe(true);
+          }
+        }
+      )
+    );
+  });
+
+  it("Property 2 (I2 & I3): Self-exclusion, max 3 similar articles, and publish completeness", () => {
+    const sample: EditorialArticle = {
+      id: "a1",
+      title: "Test",
+      slug: "test",
+      excerpt: "Short",
+      heroImageUrl: "/img.jpg",
+      categorySlug: "cip-sip-sanitizers",
+      tags: ["dairy", "biofilm"],
+      relatedProductSlugs: [],
+      blocks: [],
+      status: "published",
+      isFeatured: false,
+      featuredForMenu: false,
+      authorEmail: "a@b.com",
+      authorName: "A",
+      approvedByEmail: null,
+      publishedAt: "2026-12-01T00:00:00Z",
+      socialPublishedAt: null,
+      viewCountTotal: 0,
+    };
+
+    expect(
+      validateArticleForPublish({
+        title: "Ok",
+        heroImageUrl: "",
+        categorySlug: "cip-sip-sanitizers",
+        tags: ["dairy"],
+        excerpt: "x",
+      })
+    ).not.toBeNull();
+
+    const pool = Array.from({ length: 10 }, (_, idx) => ({
+      ...sample,
+      id: idx === 0 ? "a1" : `a${idx + 1}`,
+      slug: `s${idx}`,
+      tags: idx % 2 === 0 ? ["dairy"] : ["brewery"],
+    }));
+
+    const similar = getSimilarArticles(sample, pool, 3);
+    expect(similar.length).toBeLessThanOrEqual(3);
+    expect(similar.some((x) => x.id === sample.id)).toBe(false);
+  });
+
+  it("Property 3: Embed sanitizer only permits HTTPS YouTube/X/Facebook origins", () => {
+    expect(isAllowedSocialEmbedUrl("https://www.youtube.com/watch?v=123")).toBe(true);
+    expect(isAllowedSocialEmbedUrl("https://x.com/elab/status/1")).toBe(true);
+    expect(isAllowedSocialEmbedUrl("javascript:alert(1)")).toBe(false);
+    expect(isAllowedSocialEmbedUrl("http://youtube.com/watch?v=123")).toBe(false);
+    expect(isAllowedSocialEmbedUrl("https://evil.example.com")).toBe(false);
+  });
+
+  it("Property 4 (I4) & I5: 60-day trending boundary & social broadcast idempotency", () => {
+    const now = Date.UTC(2026, 11, 5);
+    const views = [
+      { articleId: "a1", sessionHash: "h1", viewedAtMs: now - SIXTY_DAYS_MS - 1 },
+      { articleId: "a1", sessionHash: "h2", viewedAtMs: now - SIXTY_DAYS_MS + 1 },
+    ];
+    expect(countTrendingViews("a1", views, now)).toBe(1);
+
+    const draft: EditorialArticle = {
+      id: "a1",
+      title: "T",
+      slug: "t",
+      excerpt: "E",
+      heroImageUrl: "/h.jpg",
+      categorySlug: "cip-sip-sanitizers",
+      tags: ["dairy"],
+      relatedProductSlugs: [],
+      blocks: [],
+      status: "published",
+      isFeatured: false,
+      featuredForMenu: false,
+      authorEmail: "a@b.com",
+      authorName: "A",
+      approvedByEmail: null,
+      publishedAt: null,
+      socialPublishedAt: null,
+      viewCountTotal: 0,
+    };
+
+    const first = applyIdempotentSocialPublish("pending_approval", draft, "2026-12-05T10:00:00Z");
+    expect(first.shouldBroadcastSocial).toBe(true);
+    const second = applyIdempotentSocialPublish("published", first.updated, "2026-12-05T11:00:00Z");
+    expect(second.shouldBroadcastSocial).toBe(false);
+  });
+});
+===== END: src/features/admin/__tests__/ledger.test.ts =====
+
+===== START: src/app/api/views/route.ts =====
+import { createHash } from "crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { recordArticleView } from "@/features/admin/auth-store";
+
+const ViewSchema = z.object({ articleId: z.string().min(1) });
+
+export async function POST(request: Request) {
+  try {
+    const body: unknown = await request.json();
+    const parsed = ViewSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ ok: false }, { status: 400 });
+
+    const ua = request.headers.get("user-agent") ?? "unknown";
+    const fwd = request.headers.get("x-forwarded-for") ?? "local";
+    const sessionHash = createHash("sha256").update(`${fwd}:${ua}`).digest("hex");
+
+    recordArticleView(parsed.data.articleId, sessionHash);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+}
+===== END: src/app/api/views/route.ts =====
+
+===== START: src/app/api/rfq/route.ts =====
+import { NextResponse } from "next/server";
+import { signWebhookPayload } from "@/features/admin/webhooks";
+import { RfqSubmissionSchema } from "@/features/rfq/schema";
+import { addIncomingQuote } from "@/features/admin/auth-store";
+
+export async function POST(request: Request) {
+  try {
+    const body: unknown = await request.json();
+    const parsed = RfqSubmissionSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            parsed.error.issues[0]?.message ??
+            "Please check your quote details and try again.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const rfqRef = `RFQ-${Math.floor(1000 + Math.random() * 9000)}`;
+    addIncomingQuote({
+      rfqRef,
+      companyName: parsed.data.companyName,
+      contactName: parsed.data.contactName,
+      phone: parsed.data.phone,
+      email: parsed.data.email,
+      region: parsed.data.region,
+      channel: parsed.data.channel,
+      requestCallback: parsed.data.requestCallback,
+      items: parsed.data.items,
+    });
+    const webhookUrl = process.env.CRM_WEBHOOK_URL;
+
+    if (webhookUrl) {
+      const eventPayload = JSON.stringify({
+        event: "rfq.created",
+        rfqRef,
+        data: parsed.data,
+      });
+      const signature = signWebhookPayload(
+        eventPayload,
+        process.env.WEBHOOK_SECRET ?? "dev-secret"
+      );
+
+      fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Elab-Signature": signature,
+        },
+        body: eventPayload,
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => {
+        // Non-blocking fallback: RFQ remains saved locally/DB
+      });
+    }
+
+    const emailDelivered =
+      parsed.data.channel === "whatsapp" ? true : Boolean(process.env.RESEND_API_KEY);
+
+    return NextResponse.json({
+      ok: true,
+      rfqRef,
+      emailDelivered,
+      message: emailDelivered
+        ? `Quote request ${rfqRef} received. Our Thika sales team will respond shortly.`
+        : `We saved your quote request (#${rfqRef}), but automatic email delivery is delayed. Send it immediately via WhatsApp below or call +254 705 789 408.`,
+    });
+  } catch {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "Something went wrong on our end while saving your quote. Please reach Elab Chemicals directly at info@elabchemicals.com.",
+      },
+      { status: 500 }
+    );
+  }
+}
+===== END: src/app/api/rfq/route.ts =====
+
+===== START: src/app/api/admin/login/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  SESSION_COOKIE,
+  authenticateUser,
+  recordUserActivity,
+  signSession,
+} from "@/features/admin/auth-store";
+
+const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body: unknown = await request.json();
+    const parsed = LoginSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: "Enter a valid email and password." },
+        { status: 400 }
+      );
+    }
+
+    const session = authenticateUser(parsed.data.email, parsed.data.password);
+    if (!session) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid email or password." },
+        { status: 401 }
+      );
+    }
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: session.role,
+      action: "SIGNED_IN",
+      target: "Elab Admin Console",
+    });
+
+    const response = NextResponse.json({ ok: true, role: session.role });
+    response.cookies.set(SESSION_COOKIE, signSession(session), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 8,
+    });
+    return response;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Sign-in failed." }, { status: 500 });
+  }
+}
+===== END: src/app/api/admin/login/route.ts =====
+
+===== START: src/app/api/admin/logout/route.ts =====
+import { NextResponse } from "next/server";
+import { SESSION_COOKIE } from "@/features/admin/auth-store";
+
+export async function POST() {
+  const response = NextResponse.json({ ok: true });
+  response.cookies.delete(SESSION_COOKIE);
+  return response;
+}
+===== END: src/app/api/admin/logout/route.ts =====
+
+===== START: src/app/api/admin/invites/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  createInvite,
+  getAdminSession,
+  recordUserActivity,
+} from "@/features/admin/auth-store";
+import { DEFAULT_STAFF_PERMISSIONS } from "@/features/admin/rbac";
+
+const PermissionsSchema = z.object({
+  canEditCatalog: z.boolean(),
+  canHandleQuotes: z.boolean(),
+  salesQuoteScope: z.enum(["all", "assigned_only"]),
+  isArticleWriter: z.boolean(),
+  writerPublishMode: z.enum(["requires_approval", "direct_publish"]),
+});
+
+const InviteSchema = z.object({
+  email: z.string().trim().email("Enter a valid staff email address."),
+  permissions: PermissionsSchema.default(DEFAULT_STAFF_PERMISSIONS),
+});
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session || session.role !== "super_admin") {
+    return NextResponse.json(
+      { ok: false, error: "Only the overall super admin can invite staff." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = InviteSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid invite." },
+        { status: 400 }
+      );
+    }
+
+    const { rawToken, invite } = createInvite({
+      email: parsed.data.email,
+      permissions: parsed.data.permissions,
+      invitedBy: session.email,
+    });
+
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+    const inviteUrl = `${baseUrl}/admin/accept-invite?token=${rawToken}`;
+
+    let emailSent = false;
+    if (process.env.RESEND_API_KEY) {
+      const emailRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM_EMAIL ?? "admin@elabchemicals.com",
+          to: [invite.email],
+          subject: "Elab Chemicals Staff Invitation",
+          html: `<p>You have been invited as a Staff member on Elab Chemicals Admin.</p><p><a href="${inviteUrl}">Accept Invite, Set Bio &amp; Password</a> (expires in 24h).</p>`,
+        }),
+      });
+      emailSent = emailRes.ok;
+    }
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: "super_admin",
+      action: "INVITED_STAFF",
+      target: invite.email,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      emailSent,
+      inviteUrl: process.env.NODE_ENV !== "production" ? inviteUrl : undefined,
+      message: emailSent
+        ? `Invite link emailed to ${invite.email}.`
+        : `Invite created for ${invite.email}. Share the one-time setup link below.`,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Invite failed." },
+      { status: 400 }
+    );
+  }
+}
+===== END: src/app/api/admin/invites/route.ts =====
+
+===== START: src/app/api/admin/users/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  adminManageStaff,
+  getAdminSession,
+  listTeamMembers,
+  recordUserActivity,
+} from "@/features/admin/auth-store";
+
+const ManageUserSchema = z.object({
+  targetEmail: z.string().email(),
+  action: z.enum(["update_permissions", "reset_password", "archive", "unarchive", "delete"]),
+  permissions: z
+    .object({
+      canEditCatalog: z.boolean(),
+      canHandleQuotes: z.boolean(),
+      salesQuoteScope: z.enum(["all", "assigned_only"]),
+      isArticleWriter: z.boolean(),
+      writerPublishMode: z.enum(["requires_approval", "direct_publish"]),
+    })
+    .optional(),
+  tempPassword: z.string().optional(),
+});
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session || session.role !== "super_admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = ManageUserSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+    }
+
+    adminManageStaff(parsed.data);
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: "super_admin",
+      action: `USER_${parsed.data.action.toUpperCase()}`,
+      target: parsed.data.targetEmail,
+    });
+
+    return NextResponse.json({ ok: true, team: listTeamMembers() });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Action failed." },
+      { status: 400 }
+    );
+  }
+}
+===== END: src/app/api/admin/users/route.ts =====
+
+===== START: src/app/api/admin/profile/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  SESSION_COOKIE,
+  getAdminSession,
+  recordUserActivity,
+  signSession,
+  updateOwnProfile,
+} from "@/features/admin/auth-store";
+
+const ProfileSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your name."),
+  bio: z.string().trim().max(300),
+  newPassword: z.string().optional(),
+});
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = ProfileSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid profile." },
+        { status: 400 }
+      );
+    }
+
+    if (parsed.data.newPassword && parsed.data.newPassword.length < 10) {
+      return NextResponse.json(
+        { ok: false, error: "New password must be at least 10 characters." },
+        { status: 400 }
+      );
+    }
+
+    updateOwnProfile({
+      email: session.email,
+      role: session.role,
+      fullName: parsed.data.fullName,
+      bio: parsed.data.bio,
+      newPassword: parsed.data.newPassword || undefined,
+    });
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: parsed.data.fullName,
+      actorRole: session.role,
+      action: parsed.data.newPassword ? "UPDATED_PROFILE_AND_PASSWORD" : "UPDATED_PROFILE",
+      target: session.email,
+    });
+
+    const refreshed = {
+      ...session,
+      name: parsed.data.fullName,
+      bio: parsed.data.bio,
+    };
+
+    const res = NextResponse.json({ ok: true, profile: refreshed });
+    res.cookies.set(SESSION_COOKIE, signSession(refreshed), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 8,
+    });
+    return res;
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Failed." },
+      { status: 400 }
+    );
+  }
+}
+===== END: src/app/api/admin/profile/route.ts =====
+
+===== START: src/app/api/admin/quotes/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  getAdminSession,
+  listQuotesForSession,
+  recordUserActivity,
+  updateQuoteStatus,
+} from "@/features/admin/auth-store";
+import { hasCapability } from "@/features/admin/rbac";
+
+const UpdateQuoteSchema = z.object({
+  rfqRef: z.string().min(1),
+  status: z.enum(["pending", "handled"]),
+  notes: z.string().optional(),
+});
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session || !hasCapability(session, "quotes:view")) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+  return NextResponse.json({ ok: true, quotes: listQuotesForSession(session) });
+}
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session || !hasCapability(session, "quotes:handle")) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = UpdateQuoteSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ ok: false, error: "Invalid quote update." }, { status: 400 });
+    }
+
+    const updated = updateQuoteStatus({
+      rfqRef: parsed.data.rfqRef,
+      status: parsed.data.status,
+      notes: parsed.data.notes,
+      actor: session,
+    });
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: session.role,
+      action: parsed.data.status === "handled" ? "HANDLED_QUOTE" : "REOPENED_QUOTE",
+      target: updated.rfqRef,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      quote: updated,
+      quotes: listQuotesForSession(session),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Failed." },
+      { status: 400 }
+    );
+  }
+}
+===== END: src/app/api/admin/quotes/route.ts =====
+
+===== START: src/app/api/admin/products/route.ts =====
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import {
+  getAdminSession,
+  listAdminProducts,
+  recordUserActivity,
+  upsertAdminProduct,
+} from "@/features/admin/auth-store";
+import { hasCapability } from "@/features/admin/rbac";
+import { ProductFactSheetSchema } from "@/features/catalog/schema";
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session || !hasCapability(session, "catalog:write")) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+  return NextResponse.json({ ok: true, products: listAdminProducts() });
+}
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session || !hasCapability(session, "catalog:write")) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = ProductFactSheetSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid product data." },
+        { status: 400 }
+      );
+    }
+
+    const saved = upsertAdminProduct(parsed.data);
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: session.role,
+      action: "SAVED_PRODUCT",
+      target: `${saved.canonicalName} (${saved.code})`,
+    });
+
+    revalidatePath("/products");
+    revalidatePath(`/products/${saved.slug}`);
+    return NextResponse.json({ ok: true, product: saved, products: listAdminProducts() });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Unable to save product." }, { status: 500 });
+  }
+}
+===== END: src/app/api/admin/products/route.ts =====
+
+===== START: src/app/api/admin/articles/route.ts =====
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  getAdminSession,
+  listAllArticles,
+  recordUserActivity,
+  upsertArticle,
+} from "@/features/admin/auth-store";
+import {
+  isAllowedSocialEmbedUrl,
+  validateArticleForPublish,
+  type EditorialArticle,
+} from "@/features/admin/editorial";
+import { canTransitionArticleStatus, hasCapability } from "@/features/admin/rbac";
+
+const ArticleInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(3),
+  slug: z.string().trim().min(2),
+  excerpt: z.string().trim().max(180),
+  heroImageUrl: z.string().trim(),
+  categorySlug: z.string().trim(),
+  tags: z.array(z.string()),
+  relatedProductSlugs: z.array(z.string()).default([]),
+  blocks: z.array(z.any()),
+  status: z.enum(["draft", "pending_approval", "published"]),
+  isFeatured: z.boolean().default(false),
+  featuredForMenu: z.boolean().default(false),
+});
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session || !hasCapability(session, "articles:write")) {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = ArticleInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid article." },
+        { status: 400 }
+      );
+    }
+
+    // Invariant I1: Server enforces editorial authorization
+    if (!canTransitionArticleStatus(session, parsed.data.status)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Your Staff Writer mode requires Super Admin approval before publishing live.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Validate social embed URLs (Property 3)
+    for (const blk of parsed.data.blocks) {
+      if (blk?.type === "social" && !isAllowedSocialEmbedUrl(String(blk.url ?? ""))) {
+        return NextResponse.json(
+          { ok: false, error: "Embed URL must be HTTPS from YouTube, X, or Facebook." },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Invariant I2: Required Hero Image + Category + Tags on publish
+    if (parsed.data.status === "published") {
+      const validationErr = validateArticleForPublish(parsed.data);
+      if (validationErr) {
+        return NextResponse.json({ ok: false, error: validationErr }, { status: 400 });
+      }
+    }
+
+    const canFeature = hasCapability(session, "articles:feature");
+    const existing = listAllArticles().find((a) => a.id === parsed.data.id);
+
+    const payload: EditorialArticle = {
+      ...parsed.data,
+      blocks: parsed.data.blocks,
+      isFeatured: canFeature ? parsed.data.isFeatured : existing?.isFeatured ?? false,
+      featuredForMenu: canFeature
+        ? parsed.data.featuredForMenu
+        : existing?.featuredForMenu ?? false,
+      authorEmail: existing?.authorEmail ?? session.email,
+      authorName: existing?.authorName ?? session.name,
+      approvedByEmail:
+        parsed.data.status === "published" && session.role === "super_admin"
+          ? session.email
+          : existing?.approvedByEmail ?? null,
+      publishedAt: existing?.publishedAt ?? null,
+      socialPublishedAt: existing?.socialPublishedAt ?? null,
+      viewCountTotal: existing?.viewCountTotal ?? 0,
+    };
+
+    const { article, shouldBroadcastSocial } = upsertArticle(payload);
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: session.role,
+      action:
+        article.status === "published"
+          ? "PUBLISHED_ARTICLE"
+          : article.status === "pending_approval"
+          ? "SUBMITTED_ARTICLE_FOR_APPROVAL"
+          : "SAVED_ARTICLE_DRAFT",
+      target: article.title,
+    });
+
+    revalidatePath("/");
+    revalidatePath("/blog");
+    revalidatePath(`/news/${article.slug}`);
+
+    return NextResponse.json({
+      ok: true,
+      article,
+      shouldBroadcastSocial,
+      articles: listAllArticles(),
+    });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Unable to save article." }, { status: 500 });
+  }
+}
+===== END: src/app/api/admin/articles/route.ts =====
+
+===== START: src/app/api/admin/site/route.ts =====
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import {
+  getAdminSession,
+  getSiteConfig,
+  recordUserActivity,
+  updateSiteConfig,
+  type SiteConfig,
+} from "@/features/admin/auth-store";
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session || session.role !== "super_admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const patch = (await request.json()) as Partial<SiteConfig>;
+    const updated = updateSiteConfig(patch);
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: "super_admin",
+      action: "UPDATED_SITE_CONFIG",
+      target: "Menus, Site Content or Branches",
+    });
+
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath("/contact");
+    return NextResponse.json({ ok: true, siteConfig: updated });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Update failed." }, { status: 500 });
+  }
+}
+===== END: src/app/api/admin/site/route.ts =====
+
+===== START: src/app/api/admin/activity/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  getAdminSession,
+  listTeamMembers,
+  listUserActivities,
+  recordUserActivity,
+} from "@/features/admin/auth-store";
+
+const ActivitySchema = z.object({
+  action: z.string().min(2),
+  target: z.string().min(1),
+});
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
+  return NextResponse.json({
+    ok: true,
+    activities: listUserActivities(),
+    team: listTeamMembers(),
+  });
+}
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
+  const body: unknown = await request.json();
+  const parsed = ActivitySchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+  const entry = recordUserActivity({
+    actorEmail: session.email,
+    actorName: session.name,
+    actorRole: session.role,
+    action: parsed.data.action,
+    target: parsed.data.target,
+  });
+  return NextResponse.json({
+    ok: true,
+    entry,
+    activities: listUserActivities(),
+  });
+}
+===== END: src/app/api/admin/activity/route.ts =====
+
+===== START: src/app/api/admin/flags/route.ts =====
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getAdminSession } from "@/features/admin/auth-store";
+
+const FlagSchema = z.object({
+  blogEnabled: z.boolean(),
+});
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session || session.role !== "super_admin") {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden: overall admin only." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body: unknown = await request.json();
+    const parsed = FlagSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ ok: false }, { status: 400 });
+    }
+
+    revalidatePath("/");
+    revalidatePath("/blog");
+
+    const response = NextResponse.json({ ok: true, blogEnabled: parsed.data.blogEnabled });
+    response.cookies.set("elab_blog_enabled", String(parsed.data.blogEnabled), {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+    return response;
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}
+===== END: src/app/api/admin/flags/route.ts =====
+

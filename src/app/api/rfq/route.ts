@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { signWebhookPayload } from "@/features/admin/webhooks";
 import { RfqSubmissionSchema } from "@/features/rfq/schema";
+import { addIncomingQuote } from "@/features/admin/auth-store";
 
 export async function POST(request: Request) {
   try {
@@ -20,6 +21,17 @@ export async function POST(request: Request) {
     }
 
     const rfqRef = `RFQ-${Math.floor(1000 + Math.random() * 9000)}`;
+    addIncomingQuote({
+      rfqRef,
+      companyName: parsed.data.companyName,
+      contactName: parsed.data.contactName,
+      phone: parsed.data.phone,
+      email: parsed.data.email,
+      region: parsed.data.region,
+      channel: parsed.data.channel,
+      requestCallback: parsed.data.requestCallback,
+      items: parsed.data.items,
+    });
     const webhookUrl = process.env.CRM_WEBHOOK_URL;
 
     if (webhookUrl) {

@@ -1,0 +1,4162 @@
+﻿===== SRC FILE TREE =====
+src\app\error.tsx
+src\app\globals.css
+src\app\icon.svg
+src\app\layout.tsx
+src\app\not-found.tsx
+src\app\page.tsx
+src\app\robots.ts
+src\app\sitemap.ts
+src\app\about\page.tsx
+src\app\admin\page.tsx
+src\app\admin\accept-invite\page.tsx
+src\app\api\admin\accept-invite\route.ts
+src\app\api\admin\activity\route.ts
+src\app\api\admin\articles\route.ts
+src\app\api\admin\flags\route.ts
+src\app\api\admin\invites\route.ts
+src\app\api\admin\login\route.ts
+src\app\api\admin\logout\route.ts
+src\app\api\admin\products\route.ts
+src\app\api\admin\profile\route.ts
+src\app\api\admin\quotes\route.ts
+src\app\api\admin\site\route.ts
+src\app\api\admin\users\route.ts
+src\app\api\contact\route.ts
+src\app\api\og\product\[slug]\route.tsx
+src\app\api\rfq\route.ts
+src\app\api\views\route.ts
+src\app\api\webhooks\email-status\route.ts
+src\app\blog\page.tsx
+src\app\blog\[slug]\page.tsx
+src\app\contact\page.tsx
+src\app\products\page.tsx
+src\app\products\[slug]\page.tsx
+src\components\about\CodeOfConductReader.tsx
+src\components\admin\AcceptInviteClient.tsx
+src\components\admin\AdminDashboardClient.tsx
+src\components\admin\AdminLoginForm.tsx
+src\components\catalog\FactSheetActions.tsx
+src\components\catalog\FactSheetQuoteBox.tsx
+src\components\catalog\ProductCatalogueClient.tsx
+src\components\contact\ContactFormClient.tsx
+src\components\home\CategoryCarousel.tsx
+src\components\home\HeroSlider.tsx
+src\components\home\home-data.ts
+src\components\layout\Footer.tsx
+src\components\layout\Header.tsx
+src\components\layout\MegaMenu.tsx
+src\components\layout\navigation-data.ts
+src\components\layout\SiteChrome.tsx
+src\components\rfq\QuoteBasketDrawer.tsx
+src\components\ui\BrandLogo.tsx
+src\components\ui\CurrentYear.tsx
+src\features\about\code-of-conduct-data.ts
+src\features\admin\auth-store.ts
+src\features\admin\editorial.ts
+src\features\admin\ledger.ts
+src\features\admin\rbac.ts
+src\features\admin\webhooks.ts
+src\features\admin\__tests__\ledger.test.ts
+src\features\catalog\products-data.ts
+src\features\catalog\schema.ts
+src\features\catalog\search.ts
+src\features\catalog\taxonomy.ts
+src\features\rfq\QuoteBasketContext.tsx
+src\features\rfq\schema.ts
+src\lib\debounce.ts
+db\mysql-schema.sql
+db\schema.sql
+
+===== START: package.json =====
+{
+  "name": "elab-chemicals-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "lucide-react": "^1.87.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "fast-check": "^4.11.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}
+
+===== END: package.json =====
+
+===== START: tsconfig.json =====
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.mts"
+  ],
+  "exclude": ["node_modules"]
+}
+
+===== END: tsconfig.json =====
+
+===== START: next.config.ts =====
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  /* config options here */
+  cacheComponents: true,
+  partialPrefetching: true,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
+
+===== END: next.config.ts =====
+
+===== MISSING: next.config.mjs =====
+
+===== START: src/app/globals.css =====
+@import "tailwindcss";
+
+:root {
+  --color-bg: #ffffff;
+  --color-surface: #f8fafc;
+  --color-surface-alt: #eef2f6;
+  --color-brand-navy: #0f3d68;
+  --color-brand-blue: #165b9c;
+  --color-nav-active-bg: #e6f0fa;
+  --color-nav-active-ink: #0f3d68;
+  --color-primary: #c81e2b;
+  --color-primary-hover: #a31621;
+  --color-eco: #157347;
+  --color-amber: #b45309;
+  --color-text: #111827;
+  --color-muted: #4b5563;
+  --color-border: #d1d5db;
+  --color-ring: #165b9c;
+
+  --radius-sm: 6px;
+  --radius-card: 12px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 61, 104, 0.06);
+  --shadow-lg: 0 12px 28px rgba(15, 61, 104, 0.14);
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.875rem; /* 14px body */
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+}
+/* Instant < 8-word hover/focus hints */
+[data-hint] {
+  position: relative;
+}
+
+[data-hint]:hover::after,
+[data-hint]:focus-visible::after {
+  content: attr(data-hint);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 60;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(15, 61, 104, 0.2);
+}
+
+[data-hint-align="right"]:hover::after,
+[data-hint-align="right"]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+[data-hint-pos="top"]:hover::after,
+[data-hint-pos="top"]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+===== END: src/app/globals.css =====
+
+===== START: src/app/layout.tsx =====
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { SiteChrome } from "@/components/layout/SiteChrome";
+import { QuoteBasketProvider } from "@/features/rfq/QuoteBasketContext";
+import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://elabchemicals.com"
+  ),
+  title: "Elab Chemicals Ltd | Industrial Hygiene & Water Treatment",
+  description:
+    "Effective, economical & environmentally friendly CIP/SIP sanitizers, personal hygiene, conveyor lubricants, and process water treatment solutions in Kenya.",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/images/elab-logo.jpg",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="flex min-h-screen flex-col font-sans antialiased">
+        <QuoteBasketProvider>
+          <Suspense fallback={<main className="flex-1">{children}</main>}>
+            <SiteChrome>{children}</SiteChrome>
+          </Suspense>
+        </QuoteBasketProvider>
+      </body>
+    </html>
+  );
+}
+===== END: src/app/layout.tsx =====
+
+===== START: src/components/ui/BrandLogo.tsx =====
+import Image from "next/image";
+
+interface BrandLogoProps {
+  variant?: "light" | "dark";
+}
+
+export function BrandLogo({ variant = "light" }: BrandLogoProps) {
+  return (
+    <span
+      className={
+        variant === "dark"
+          ? "inline-flex items-center rounded-[6px] bg-white px-2.5 py-1"
+          : "inline-flex items-center"
+      }
+    >
+      <Image
+        src="/images/elab-logo.jpg"
+        alt="Elab Chemicals Ltd logo"
+        width={136}
+        height={44}
+        priority
+        className="h-9 w-auto object-contain"
+      />
+    </span>
+  );
+}
+===== END: src/components/ui/BrandLogo.tsx =====
+
+===== START: src/components/layout/SiteChrome.tsx =====
+"use client";
+
+import { usePathname } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { QuoteBasketDrawer } from "@/components/rfq/QuoteBasketDrawer";
+import { Footer } from "./Footer";
+import { Header } from "./Header";
+
+export function SiteChrome({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  if (isAdminRoute) {
+    return <main className="flex-1">{children}</main>;
+  }
+
+  return (
+    <>
+      <Suspense
+        fallback={
+          <div className="h-18 border-b border-(--color-border) bg-(--color-bg)" />
+        }
+      >
+        <Header blogEnabled={true} />
+      </Suspense>
+      <main className="flex-1">{children}</main>
+      <Footer />
+      <QuoteBasketDrawer />
+    </>
+  );
+}
+===== END: src/components/layout/SiteChrome.tsx =====
+
+===== START: src/components/layout/Header.tsx =====
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Menu, Phone, Search, ShoppingBag, X } from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
+import { MegaMenu } from "./MegaMenu";
+import { MEGA_MENUS, type MegaMenuKey } from "./navigation-data";
+
+interface HeaderProps {
+  blogEnabled?: boolean;
+}
+
+export function Header({ blogEnabled = true }: HeaderProps) {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const { totalCount, openDrawer } = useQuoteBasket();
+  const [openMenu, setOpenMenu] = useState<MegaMenuKey | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = () => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      clearTimers();
+    };
+  }, []);
+
+  const scheduleOpen = (key: MegaMenuKey) => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (openMenu === key) return;
+    if (openTimerRef.current) clearTimeout(openTimerRef.current);
+    openTimerRef.current = setTimeout(() => {
+      setOpenMenu(key);
+    }, 100);
+  };
+
+  const scheduleClose = () => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setOpenMenu(null);
+    }, 180);
+  };
+
+  const cancelClose = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const isActiveRoute = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
+
+  const quoteHint =
+    totalCount === 0
+      ? "No items in quote basket yet"
+      : `Open quote basket (${totalCount} ${totalCount === 1 ? "item" : "items"})`;
+
+  const navItemClass = (active: boolean) => {
+    if (isHome) {
+      return active
+        ? "bg-[var(--color-nav-active-bg)] text-[var(--color-nav-active-ink)]"
+        : "text-[var(--color-text)] hover:bg-[var(--color-surface)]";
+    }
+    return active
+      ? "bg-[var(--color-brand-blue)] text-white"
+      : "text-[#e6f0fa] hover:bg-white/10";
+  };
+
+  return (
+    <header
+      className={`no-print sticky top-0 z-40 h-[72px] border-b transition-colors ${
+        isHome
+          ? "border-[var(--color-border)] bg-[var(--color-bg)]"
+          : "border-[#165b9c] bg-[var(--color-brand-navy)]"
+      }`}
+      onMouseLeave={scheduleClose}
+    >
+      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 lg:px-8">
+        {/* Official Brand Logo */}
+        <Link
+          href="/"
+          data-hint="Go to Elab Chemicals homepage"
+          className="flex min-h-[44px] items-center rounded-[6px] pr-2"
+          onClick={() => setOpenMenu(null)}
+        >
+          <BrandLogo variant={isHome ? "light" : "dark"} />
+        </Link>
+
+        {/* Desktop Nav */}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+          <Link
+            href="/"
+            onMouseEnter={scheduleClose}
+            data-hint="Return to homepage overview"
+            className={`relative flex min-h-[44px] items-center rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+              isActiveRoute("/")
+            )}`}
+          >
+            Home
+            {isActiveRoute("/") && (
+              <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
+            )}
+          </Link>
+
+          <button
+            type="button"
+            aria-expanded={openMenu === "solutions"}
+            aria-controls="mega-menu-solutions"
+            data-hint="Browse all chemical hygiene categories"
+            onMouseEnter={() => scheduleOpen("solutions")}
+            onClick={() =>
+              setOpenMenu((prev) => (prev === "solutions" ? null : "solutions"))
+            }
+            className={`relative flex min-h-[44px] items-center gap-1 rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+              openMenu === "solutions" || isActiveRoute("/products")
+            )}`}
+          >
+            Hygiene Solutions
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${
+                openMenu === "solutions" ? "rotate-180" : ""
+              }`}
+              aria-hidden="true"
+            />
+            {(openMenu === "solutions" || isActiveRoute("/products")) && (
+              <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={openMenu === "industries"}
+            aria-controls="mega-menu-industries"
+            data-hint="Explore chemical solutions by industry"
+            onMouseEnter={() => scheduleOpen("industries")}
+            onClick={() =>
+              setOpenMenu((prev) => (prev === "industries" ? null : "industries"))
+            }
+            className={`relative flex min-h-[44px] items-center gap-1 rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+              openMenu === "industries"
+            )}`}
+          >
+            Industries
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${
+                openMenu === "industries" ? "rotate-180" : ""
+              }`}
+              aria-hidden="true"
+            />
+            {openMenu === "industries" && (
+              <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
+            )}
+          </button>
+
+          <Link
+            href="/about"
+            onMouseEnter={scheduleClose}
+            data-hint="Read Elab story and Code of Conduct"
+            className={`relative flex min-h-[44px] items-center rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+              isActiveRoute("/about")
+            )}`}
+          >
+            About Us
+            {isActiveRoute("/about") && (
+              <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
+            )}
+          </Link>
+
+          {blogEnabled && (
+            <Link
+              href="/blog"
+              onMouseEnter={scheduleClose}
+              data-hint="Read technical hygiene articles"
+              className={`relative flex min-h-[44px] items-center rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+                isActiveRoute("/blog")
+              )}`}
+            >
+              Blog
+              {isActiveRoute("/blog") && (
+                <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
+              )}
+            </Link>
+          )}
+
+          <Link
+            href="/contact"
+            onMouseEnter={scheduleClose}
+            data-hint="Contact Thika head office or book audit"
+            className={`relative flex min-h-[44px] items-center rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+              isActiveRoute("/contact")
+            )}`}
+          >
+            Contact
+            {isActiveRoute("/contact") && (
+              <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
+            )}
+          </Link>
+        </nav>
+
+        {/* Right Desktop Controls */}
+        <div className="hidden items-center gap-2.5 lg:flex">
+          <Link
+            href="/products"
+            data-hint="Search products by name or code"
+            className={`flex min-h-[44px] items-center gap-2 rounded-[6px] border px-3 text-sm ${
+              isHome
+                ? "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:border-[var(--color-brand-blue)]"
+                : "border-white/25 bg-white/10 text-white hover:bg-white/15"
+            }`}
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+            <span>Search</span>
+            <kbd
+              className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${
+                isHome
+                  ? "bg-[var(--color-surface-alt)] text-[var(--color-muted)]"
+                  : "bg-[#0b2e4f] text-[#e6f0fa]"
+              }`}
+            >
+              Ctrl+K
+            </kbd>
+          </Link>
+
+          <button
+            type="button"
+            onClick={openDrawer}
+            data-hint={quoteHint}
+            className={`flex min-h-[44px] items-center gap-2 rounded-[6px] border px-3.5 text-sm font-semibold tabular-nums ${
+              isHome
+                ? "border-[var(--color-brand-blue)] bg-white text-[var(--color-brand-navy)] hover:bg-[var(--color-nav-active-bg)]"
+                : "border-white/70 bg-white text-[var(--color-brand-navy)] hover:bg-[#e6f0fa]"
+            }`}
+          >
+            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            <span>Quote ({totalCount})</span>
+          </button>
+
+          <Link
+            href="/contact?topic=quote"
+            data-hint="Open form to request custom pricing"
+            data-hint-align="right"
+            className="flex min-h-[44px] items-center rounded-[6px] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+          >
+            Request Quote
+          </Link>
+        </div>
+
+        {/* Mobile Controls */}
+        <div className="flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={openDrawer}
+            data-hint={quoteHint}
+            aria-label={quoteHint}
+            className="flex h-11 items-center gap-1.5 rounded-[6px] border border-[var(--color-brand-blue)] bg-white px-3 text-sm font-semibold tabular-nums text-[var(--color-brand-navy)]"
+          >
+            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            <span>{totalCount}</span>
+          </button>
+          <button
+            type="button"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className={`flex h-11 w-11 items-center justify-center rounded-[6px] border ${
+              isHome
+                ? "border-[var(--color-border)] text-[var(--color-text)]"
+                : "border-white/30 text-white"
+            }`}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Flush Hover Mega Menu â€” Mounted ONLY while open */}
+      {openMenu && (
+        <MegaMenu
+          key={openMenu}
+          menuKey={openMenu}
+          onNavigate={() => setOpenMenu(null)}
+          onMouseEnterPanel={cancelClose}
+          onMouseLeavePanel={scheduleClose}
+        />
+      )}
+
+      {/* Mobile Drawer (< 1024px) */}
+      {mobileOpen && (
+        <div className="fixed inset-x-0 top-[72px] bottom-0 z-50 overflow-y-auto bg-white p-4 text-[var(--color-text)] lg:hidden">
+          <div className="space-y-2">
+            <Link
+              href="/"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
+            >
+              Home
+            </Link>
+            {(["solutions", "industries"] as MegaMenuKey[]).map((key) => (
+              <div
+                key={key}
+                className="rounded-[6px] border border-[var(--color-border)] p-3"
+              >
+                <p className="text-xs font-bold text-[var(--color-brand-blue)] uppercase">
+                  {MEGA_MENUS[key].eyebrow}
+                </p>
+                <div className="mt-2 space-y-1">
+                  {MEGA_MENUS[key].groups
+                    .flatMap((g) => g.items)
+                    .map((item) => (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className="flex min-h-[44px] items-center rounded-[6px] px-2 text-sm font-medium hover:bg-[var(--color-nav-active-bg)]"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                </div>
+              </div>
+            ))}
+            <Link
+              href="/about"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
+            >
+              About Us &amp; Code of Conduct
+            </Link>
+            {blogEnabled && (
+              <Link
+                href="/blog"
+                onClick={() => setMobileOpen(false)}
+                className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
+              >
+                Blog
+              </Link>
+            )}
+            <Link
+              href="/contact"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
+            >
+              Contact
+            </Link>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-2 border-t border-[var(--color-border)] pt-4">
+            <a
+              href="tel:+254705789408"
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-[6px] border border-[var(--color-border)] text-sm font-semibold text-[var(--color-brand-navy)]"
+            >
+              <Phone className="h-4 w-4" aria-hidden="true" />
+              Call Thika
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                openDrawer();
+              }}
+              className="flex min-h-[44px] items-center justify-center rounded-[6px] bg-[var(--color-primary)] text-sm font-semibold text-white"
+            >
+              Quote Basket ({totalCount})
+            </button>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+===== END: src/components/layout/Header.tsx =====
+
+===== START: src/components/layout/MegaMenu.tsx =====
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import {
+  ArrowDownToLine,
+  ArrowRight,
+  Building2,
+  ClipboardCheck,
+  Cog,
+  Droplets,
+  Factory,
+  FlaskConical,
+  HeartPulse,
+  ShieldCheck,
+  Shirt,
+  Sparkles,
+  Tractor,
+  Utensils,
+  Waves,
+} from "lucide-react";
+import {
+  MEGA_MENUS,
+  type MegaMenuKey,
+  type MegaMenuLinkItem,
+  type NavIconName,
+} from "./navigation-data";
+
+function MenuItemIcon({ name, active }: { name: NavIconName; active: boolean }) {
+  const className = `h-4.5 w-4.5 shrink-0 ${
+    active ? "text-(--color-brand-navy)" : "text-(--color-brand-blue)"
+  }`;
+
+  switch (name) {
+    case "droplets":
+      return <Droplets className={className} aria-hidden="true" />;
+    case "utensils":
+      return <Utensils className={className} aria-hidden="true" />;
+    case "sparkles":
+      return <Sparkles className={className} aria-hidden="true" />;
+    case "shirt":
+      return <Shirt className={className} aria-hidden="true" />;
+    case "shieldCheck":
+      return <ShieldCheck className={className} aria-hidden="true" />;
+    case "waves":
+      return <Waves className={className} aria-hidden="true" />;
+    case "cog":
+      return <Cog className={className} aria-hidden="true" />;
+    case "flaskConical":
+      return <FlaskConical className={className} aria-hidden="true" />;
+    case "drill":
+      return <ArrowDownToLine className={className} aria-hidden="true" />;
+    case "clipboardCheck":
+      return <ClipboardCheck className={className} aria-hidden="true" />;
+    case "factory":
+      return <Factory className={className} aria-hidden="true" />;
+    case "building2":
+      return <Building2 className={className} aria-hidden="true" />;
+    case "heartPulse":
+      return <HeartPulse className={className} aria-hidden="true" />;
+    case "tractor":
+      return <Tractor className={className} aria-hidden="true" />;
+  }
+}
+
+interface MegaMenuProps {
+  menuKey: MegaMenuKey;
+  onNavigate: () => void;
+  onMouseEnterPanel: () => void;
+  onMouseLeavePanel: () => void;
+}
+
+export function MegaMenu({
+  menuKey,
+  onNavigate,
+  onMouseEnterPanel,
+  onMouseLeavePanel,
+}: MegaMenuProps) {
+  const config = MEGA_MENUS[menuKey];
+  const defaultItem =
+    config.groups.flatMap((g) => g.items).find((item) => item.id === "cip-sip-sanitizers") ??
+    config.groups[0].items[0];
+
+  const [activeItem, setActiveItem] = useState<MegaMenuLinkItem>(defaultItem);
+
+  return (
+    <div
+      id={`mega-menu-${menuKey}`}
+      onMouseEnter={onMouseEnterPanel}
+      onMouseLeave={onMouseLeavePanel}
+      className="absolute inset-x-0 top-full z-50 border-b border-(--color-border) bg-(--color-bg)"
+      style={{ boxShadow: "var(--shadow-lg)" }}
+    >
+      <div className="mx-auto grid max-w-360 grid-cols-12 gap-6 px-6 py-8">
+        {/* Left Editorial Column */}
+        <div className="col-span-3 flex flex-col justify-between rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
+          <div>
+            <p className="text-xs font-bold tracking-wider text-(--color-brand-blue) uppercase">
+              {config.eyebrow}
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-(--color-text)">
+              {config.title}
+            </h2>
+            <p className="mt-3 text-sm text-(--color-muted)">{config.summary}</p>
+          </div>
+          <Link
+            href={config.ctaHref}
+            onClick={onNavigate}
+            data-hint="Browse every product across all divisions"
+            className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-(--color-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--color-primary-hover)"
+          >
+            {config.ctaLabel}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* Middle Link Columns */}
+        <div className="col-span-6 grid grid-cols-2 gap-6">
+          {config.groups.map((group) => (
+            <div key={group.heading}>
+              <p className="mb-3 px-2 text-xs font-bold tracking-wider text-(--color-muted) uppercase">
+                {group.heading}
+              </p>
+              <ul className="space-y-1">
+                {group.items.map((item) => {
+                  const isActive = activeItem.id === item.id;
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={item.href}
+                        onMouseEnter={() => setActiveItem(item)}
+                        onFocus={() => setActiveItem(item)}
+                        onClick={onNavigate}
+                        className={`flex min-h-12 items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
+                          isActive
+                            ? "border-(--color-brand-blue) bg-(--color-nav-active-bg)"
+                            : "border-transparent hover:bg-(--color-surface)"
+                        }`}
+                      >
+                        <span className="mt-0.5">
+                          <MenuItemIcon name={item.icon} active={isActive} />
+                        </span>
+                        <span className="min-w-0">
+                          <span
+                            className={`block text-sm font-semibold ${
+                              isActive
+                                ? "text-(--color-nav-active-ink)"
+                                : "text-(--color-text)"
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                          <span className="block truncate text-xs text-(--color-muted)">
+                            {item.description}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        {/* Right Dynamic Visual Spotlight (Product or Article) */}
+        <div className="col-span-3 flex flex-col justify-between rounded-xl border border-(--color-border) bg-(--color-surface) p-5">
+          <div>
+            <div className="flex h-36 flex-col items-center justify-center rounded-md bg-(--color-nav-active-bg) p-4">
+              {activeItem.preview.type === "article" ? (
+                <span className="rounded bg-(--color-eco) px-3 py-1 text-xs font-bold text-white">
+                  {activeItem.preview.badge}
+                </span>
+              ) : (
+                <div className="flex h-24 w-20 flex-col items-center justify-center rounded-lg border-2 border-(--color-brand-navy) bg-white shadow-sm">
+                  <div className="w-full bg-(--color-brand-blue) px-1 py-1.5 text-center text-[10px] font-extrabold text-white">
+                    {activeItem.preview.title.toUpperCase()}
+                  </div>
+                  <span className="mt-1.5 font-mono text-[10px] font-semibold text-(--color-brand-navy)">
+                    {activeItem.preview.codeOrMeta}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-(--color-text)">
+                {activeItem.preview.title}
+              </h3>
+              <span className="rounded-sm bg-(--color-surface-alt) px-2 py-0.5 font-mono text-xs font-semibold text-(--color-brand-navy)">
+                {activeItem.preview.codeOrMeta}
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-(--color-muted)">
+              {activeItem.preview.summary}
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {activeItem.preview.pills.map((pill) => (
+                <span
+                  key={pill}
+                  className="rounded-sm border border-(--color-border) bg-white px-2 py-0.5 font-mono text-xs tabular-nums text-(--color-text)"
+                >
+                  {pill}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <Link
+            href={activeItem.preview.href}
+            onClick={onNavigate}
+            data-hint={
+              activeItem.preview.type === "article"
+                ? "Read featured technical guide"
+                : "Open product specs and pricing"
+            }
+            className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-(--color-brand-blue) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--color-primary)"
+          >
+            {activeItem.preview.type === "article" ? "Read Article" : "Get It Today"}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+===== END: src/components/layout/MegaMenu.tsx =====
+
+===== START: src/components/layout/navigation-data.ts =====
+export type MegaMenuKey = "solutions" | "industries";
+
+export type NavIconName =
+  | "droplets"
+  | "utensils"
+  | "sparkles"
+  | "shirt"
+  | "shieldCheck"
+  | "waves"
+  | "cog"
+  | "flaskConical"
+  | "drill"
+  | "clipboardCheck"
+  | "factory"
+  | "building2"
+  | "heartPulse"
+  | "tractor";
+
+export interface MegaMenuSpotlight {
+  type: "product" | "article";
+  badge: string;
+  title: string;
+  codeOrMeta: string;
+  summary: string;
+  pills: string[];
+  href: string;
+}
+
+export interface MegaMenuLinkItem {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  icon: NavIconName;
+  preview: MegaMenuSpotlight;
+}
+
+export interface MegaMenuConfig {
+  key: MegaMenuKey;
+  eyebrow: string;
+  title: string;
+  summary: string;
+  ctaLabel: string;
+  ctaHref: string;
+  groups: {
+    heading: string;
+    items: MegaMenuLinkItem[];
+  }[];
+}
+
+export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
+  solutions: {
+    key: "solutions",
+    eyebrow: "HYGIENE & SANITATION",
+    title: "Complete Chemical Programs",
+    summary:
+      "Formulated for food processors, dairy plants, hospitality, healthcare, and industrial water systems.",
+    ctaLabel: "View all products",
+    ctaHref: "/products",
+    groups: [
+      {
+        heading: "HYGIENE & KITCHEN",
+        items: [
+          {
+            id: "personal-hygiene",
+            label: "Personal Hygiene",
+            description: "Hand soaps, rubs & sanitizers",
+            href: "/products?category=personal-hygiene",
+            icon: "droplets",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Alpur Hand Clean",
+              codeOrMeta: "72001",
+              summary: "Gentle antibacterial hand soap for food handling and clinical wash stations.",
+              pills: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
+              href: "/products/alpur-hand-clean",
+            },
+          },
+          {
+            id: "warewashing",
+            label: "Warewashing",
+            description: "Dishwash detergents & rinse aids",
+            href: "/products?category=warewashing",
+            icon: "utensils",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Pride Multiplus",
+              codeOrMeta: "72006",
+              summary: "Concentrated commercial dishwashing detergent for tunnel and hood machines.",
+              pills: ["5Ltrs", "20Ltrs"],
+              href: "/products/pride-multiplus",
+            },
+          },
+          {
+            id: "housekeeping",
+            label: "Housekeeping",
+            description: "Floor, glass & multi-surface care",
+            href: "/products?category=housekeeping",
+            icon: "sparkles",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Drain-Max GC",
+              codeOrMeta: "72019",
+              summary: "Bio-enzymatic drain maintainer for commercial kitchens and processing floors.",
+              pills: ["5Ltrs", "20Ltrs"],
+              href: "/products/drain-max-gc",
+            },
+          },
+          {
+            id: "commercial-laundry",
+            label: "Commercial Laundry",
+            description: "Destainers, builders & softeners",
+            href: "/products?category=commercial-laundry",
+            icon: "shirt",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Tidex Super 50",
+              codeOrMeta: "72007",
+              summary: "Built commercial laundry detergent safe for hospitality and hospital linen.",
+              pills: ["20Ltrs", "20Kgs"],
+              href: "/products/tidex-super-50",
+            },
+          },
+        ],
+      },
+      {
+        heading: "INDUSTRIAL & SPECIALTY",
+        items: [
+          {
+            id: "cip-sip-sanitizers",
+            label: "CIP & SIP Sanitizers",
+            description: "Alkaline, acid & PAA line cleaners",
+            href: "/products?category=cip-sip-sanitizers",
+            icon: "shieldCheck",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Alkatex G",
+              codeOrMeta: "72003",
+              summary: "Heavy-duty alkaline CIP detergent for dairy, brewery, and beverage lines.",
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              href: "/products/alkatex-g",
+            },
+          },
+          {
+            id: "foam-cleaning-cop",
+            label: "Foam Cleaning (COP)",
+            description: "High-cling foam detergents",
+            href: "/products?category=foam-cleaning-cop",
+            icon: "waves",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Adox 19",
+              codeOrMeta: "72013",
+              summary: "Corrosion-inhibited alkaline foam detergent for tanks, conveyors, and walls.",
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              href: "/products/adox-19",
+            },
+          },
+          {
+            id: "conveyor-lubricants",
+            label: "Conveyor Lubricants",
+            description: "Soap & silicone-free chain lubes",
+            href: "/products?category=conveyor-lubricants",
+            icon: "cog",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Lubrasol SP",
+              codeOrMeta: "72005",
+              summary: "Synthetic conveyor lubricant protecting PET, glass, and stainless chains.",
+              pills: ["20Ltrs", "200Ltrs"],
+              href: "/products/lubrasol-sp",
+            },
+          },
+          {
+            id: "process-water-treatment",
+            label: "Process Water Treatment",
+            description: "Boilers, steam & cooling towers",
+            href: "/products?category=process-water-treatment",
+            icon: "flaskConical",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Boilerguard BG 63",
+              codeOrMeta: "72041",
+              summary: "Scale inhibitor and oxygen scavenger tailored to plant feedwater hardness.",
+              pills: ["20Ltrs", "200Ltrs"],
+              href: "/products/boilerguard-bg-63",
+            },
+          },
+          {
+            id: "drilling-additives",
+            label: "Drilling Additives",
+            description: "Industrial foamers & polymers",
+            href: "/products?category=drilling-additives",
+            icon: "drill",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Drill Dex",
+              codeOrMeta: "73001",
+              summary: "High-stability drilling foamer engineered for borehole and geotechnical work.",
+              pills: ["20Ltrs", "200Ltrs"],
+              href: "/products/drill-dex",
+            },
+          },
+          {
+            id: "on-site-consultancy",
+            label: "On-Site Consultancy",
+            description: "Hygiene audits & dosing validation",
+            href: "/contact?topic=audit",
+            icon: "clipboardCheck",
+            preview: {
+              type: "article",
+              badge: "TECHNICAL GUIDE",
+              title: "Optimizing Dairy CIP Cycles",
+              codeOrMeta: "GUIDE",
+              summary: "Titration checks, CIP cycle validation, and cost-in-use benchmarking on site.",
+              pills: ["Thika Lab", "Nationwide SLA"],
+              href: "/blog/optimizing-dairy-cip-cycles",
+            },
+          },
+        ],
+      },
+    ],
+  },
+  industries: {
+    key: "industries",
+    eyebrow: "INDUSTRIES WE SERVE",
+    title: "Sector-Specific Compliance",
+    summary:
+      "ISO 22000, HACCP, and clinical infection-control chemistry backed by local stock SLAs.",
+    ctaLabel: "Explore all sectors",
+    ctaHref: "/products",
+    groups: [
+      {
+        heading: "FOOD & INDUSTRIAL",
+        items: [
+          {
+            id: "dairy-beverage",
+            label: "Dairy & Beverage Processing",
+            description: "CIP, PAA & conveyor lubrication",
+            href: "/products?category=cip-sip-sanitizers",
+            icon: "factory",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Paraxyl LS",
+              codeOrMeta: "72009",
+              summary: "Peracetic acid terminal sanitizer for cold aseptic & pasteurizer circuits.",
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              href: "/products/paraxyl-ls",
+            },
+          },
+          {
+            id: "agriculture",
+            label: "Meat, Poultry & Agri-Pack",
+            description: "COP foam & bio-security",
+            href: "/products?category=foam-cleaning-cop",
+            icon: "tractor",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Adox 19",
+              codeOrMeta: "72013",
+              summary: "Corrosion-inhibited alkaline foam cleaner for open-plant equipment.",
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              href: "/products/adox-19",
+            },
+          },
+        ],
+      },
+      {
+        heading: "INSTITUTIONAL & HEALTH",
+        items: [
+          {
+            id: "hospitality",
+            label: "Hotels, Catering & Institutions",
+            description: "Kitchen, laundry & guest hygiene",
+            href: "/products?category=warewashing",
+            icon: "building2",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Pride Multiplus",
+              codeOrMeta: "72006",
+              summary: "High-efficiency kitchen sanitation & low-cost-in-use laundry care.",
+              pills: ["5Ltrs", "20Ltrs"],
+              href: "/products/pride-multiplus",
+            },
+          },
+          {
+            id: "healthcare",
+            label: "Hospitals & Clinics",
+            description: "High-level disinfection & hand care",
+            href: "/products?category=personal-hygiene",
+            icon: "heartPulse",
+            preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Alpur Hand Clean",
+              codeOrMeta: "72001",
+              summary: "Dermatologically tested clinical hand hygiene & ward surface disinfection.",
+              pills: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
+              href: "/products/alpur-hand-clean",
+            },
+          },
+        ],
+      },
+    ],
+  },
+};
+===== END: src/components/layout/navigation-data.ts =====
+
+===== START: src/components/layout/Footer.tsx =====
+import Link from "next/link";
+import { Mail, MapPin, Phone } from "lucide-react";
+import { BrandLogo } from "../ui/BrandLogo";
+import { CurrentYear } from "@/components/ui/CurrentYear";
+
+
+export function Footer() {
+  return (
+    <footer className="no-print bg-[var(--color-brand-navy)] text-white">
+      <div className="mx-auto grid max-w-[1440px] gap-8 px-6 py-12 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
+        {/* Column 1: Brand */}
+        <div>
+          <BrandLogo variant="dark" />
+          <p className="mt-4 text-sm text-[#e6f0fa]">
+            Effective, Economical &amp; Environmentally Friendly industrial hygiene,
+            CIP/SIP sanitation, and process water treatment solutions.
+          </p>
+          <p className="mt-6 text-xs text-[#93c5fd]">
+           Â© <CurrentYear /> Elab Chemicals Ltd.
+          </p>
+        </div>
+
+        {/* Column 2: Solutions */}
+        <div>
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            Product Solutions
+          </h3>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#e6f0fa]">
+            <li>
+              <Link href="/products?category=personal-hygiene" className="hover:underline">
+                Personal Hygiene &amp; Housekeeping
+              </Link>
+            </li>
+            <li>
+              <Link href="/products?category=cip-sip-sanitizers" className="hover:underline">
+                CIP &amp; SIP Sanitizers
+              </Link>
+            </li>
+            <li>
+              <Link href="/products?category=conveyor-lubricants" className="hover:underline">
+                Conveyor Lubricants
+              </Link>
+            </li>
+            <li>
+              <Link href="/products?category=process-water-treatment" className="hover:underline">
+                Process Water Treatment
+              </Link>
+            </li>
+            <li>
+              <Link href="/about#code-of-conduct" className="hover:underline">
+                Code of Conduct
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        {/* Column 3: Head Office */}
+        <div>
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            Head Office &amp; Contact
+          </h3>
+          <ul className="mt-4 space-y-3 text-sm text-[#e6f0fa]">
+            <li className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Kenyatta Avenue, Munene Area
+                <br />
+                P.O. Box 1068 - 01000, Thika, Kenya
+              </span>
+            </li>
+            <li className="flex items-center gap-2 tabular-nums">
+              <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <a href="tel:+254705789408" className="font-semibold text-white hover:underline">
+                +254 (0) 705 789 408
+              </a>
+            </li>
+            <li className="flex items-center gap-2">
+              <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <a href="mailto:info@elabchemicals.com" className="hover:underline">
+                info@elabchemicals.com
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        {/* Column 4: Beaming Thika Map */}
+        <div>
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            Find Us in Thika
+          </h3>
+          <a
+            href="https://maps.google.com/?q=Elab+Chemicals+Ltd+Thika+Kenya"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative mt-4 flex h-36 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--color-brand-blue)] bg-[#e6f0fa] text-[var(--color-brand-navy)] transition-opacity hover:opacity-95"
+          >
+            <div
+              className="absolute inset-0 opacity-35"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
+                backgroundSize: "32px 32px",
+              }}
+            />
+            <span className="relative flex items-center gap-2 rounded-[6px] bg-[var(--color-brand-navy)] px-3 py-1.5 text-xs font-semibold text-white shadow">
+              <span className="relative flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-80" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#c81e2b]" />
+              </span>
+              Thika Â· Munene Area (Open Map)
+            </span>
+          </a>
+        </div>
+      </div>
+    </footer>
+  );
+}
+===== END: src/components/layout/Footer.tsx =====
+
+===== START: src/features/rfq/QuoteBasketContext.tsx =====
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import type { PackSize } from "@/features/catalog/schema";
+import type { QuoteLineItem } from "./schema";
+
+const STORAGE_KEY = "elab_quote_basket_v1";
+const SYNC_EVENT = "elab-quote-basket-sync";
+
+function readRawBasket(): string {
+  if (typeof window === "undefined") return "[]";
+  return window.localStorage.getItem(STORAGE_KEY) ?? "[]";
+}
+
+function subscribeBasket(callback: () => void): () => void {
+  const handler = () => callback();
+  window.addEventListener("storage", handler);
+  window.addEventListener(SYNC_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(SYNC_EVENT, handler);
+  };
+}
+
+function writeBasket(items: QuoteLineItem[]): void {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  window.dispatchEvent(new Event(SYNC_EVENT));
+}
+
+function parseBasket(raw: string): QuoteLineItem[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as QuoteLineItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+interface QuoteBasketContextValue {
+  items: QuoteLineItem[];
+  totalCount: number;
+  isDrawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
+  addItem: (item: QuoteLineItem) => void;
+  updateQuantity: (slug: string, packSize: PackSize, delta: number) => void;
+  removeItem: (slug: string, packSize: PackSize) => void;
+  clearBasket: () => void;
+}
+
+const QuoteBasketContext = createContext<QuoteBasketContextValue | null>(null);
+
+export function QuoteBasketProvider({ children }: { children: ReactNode }) {
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  const rawJson = useSyncExternalStore(
+    subscribeBasket,
+    readRawBasket,
+    () => "[]"
+  );
+
+  const items = useMemo(() => parseBasket(rawJson), [rawJson]);
+  const totalCount = useMemo(
+    () => items.reduce((sum, item) => sum + item.quantity, 0),
+    [items]
+  );
+
+  const addItem = (incoming: QuoteLineItem) => {
+    const existingIndex = items.findIndex(
+      (i) => i.slug === incoming.slug && i.packSize === incoming.packSize
+    );
+    const next = [...items];
+    if (existingIndex >= 0) {
+      next[existingIndex] = {
+        ...next[existingIndex],
+        quantity: next[existingIndex].quantity + incoming.quantity,
+      };
+    } else {
+      next.push(incoming);
+    }
+    writeBasket(next);
+    setIsDrawerOpen(true);
+  };
+
+  const updateQuantity = (slug: string, packSize: PackSize, delta: number) => {
+    const next = items
+      .map((item) =>
+        item.slug === slug && item.packSize === packSize
+          ? { ...item, quantity: item.quantity + delta }
+          : item
+      )
+      .filter((item) => item.quantity > 0);
+    writeBasket(next);
+  };
+
+  const removeItem = (slug: string, packSize: PackSize) => {
+    writeBasket(
+      items.filter((item) => !(item.slug === slug && item.packSize === packSize))
+    );
+  };
+
+  const clearBasket = () => writeBasket([]);
+
+  return (
+    <QuoteBasketContext.Provider
+      value={{
+        items,
+        totalCount,
+        isDrawerOpen,
+        openDrawer: () => setIsDrawerOpen(true),
+        closeDrawer: () => setIsDrawerOpen(false),
+        addItem,
+        updateQuantity,
+        removeItem,
+        clearBasket,
+      }}
+    >
+      {children}
+    </QuoteBasketContext.Provider>
+  );
+}
+
+export function useQuoteBasket(): QuoteBasketContextValue {
+  const ctx = useContext(QuoteBasketContext);
+  if (!ctx) {
+    throw new Error("useQuoteBasket must be used inside QuoteBasketProvider");
+  }
+  return ctx;
+}
+===== END: src/features/rfq/QuoteBasketContext.tsx =====
+
+===== START: src/components/rfq/QuoteBasketDrawer.tsx =====
+"use client";
+
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  AlertCircle,
+  Bookmark,
+  CheckCircle2,
+  Loader2,
+  Mail,
+  MessageCircle,
+  Minus,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
+import {
+  RfqSubmissionSchema,
+  buildWhatsAppQuoteUrl,
+  type QuoteLineItem,
+} from "@/features/rfq/schema";
+
+interface SavedFacilityList {
+  name: string;
+  items: QuoteLineItem[];
+}
+
+const LISTS_KEY = "elab_facility_lists_v1";
+const LISTS_EVENT = "elab-facility-lists-sync";
+
+function readListsRaw(): string {
+  if (typeof window === "undefined") return "[]";
+  return window.localStorage.getItem(LISTS_KEY) ?? "[]";
+}
+
+function subscribeLists(cb: () => void): () => void {
+  window.addEventListener("storage", cb);
+  window.addEventListener(LISTS_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(LISTS_EVENT, cb);
+  };
+}
+
+function writeLists(lists: SavedFacilityList[]): void {
+  window.localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
+  window.dispatchEvent(new Event(LISTS_EVENT));
+}
+
+export function QuoteBasketDrawer() {
+  const {
+    items,
+    totalCount,
+    isDrawerOpen,
+    closeDrawer,
+    addItem,
+    updateQuantity,
+    removeItem,
+    clearBasket,
+  } = useQuoteBasket();
+
+  const listsJson = useSyncExternalStore(subscribeLists, readListsRaw, () => "[]");
+  const savedLists = useMemo<SavedFacilityList[]>(() => {
+    try {
+      const parsed: unknown = JSON.parse(listsJson);
+      return Array.isArray(parsed) ? (parsed as SavedFacilityList[]) : [];
+    } catch {
+      return [];
+    }
+  }, [listsJson]);
+
+  const [listNameInput, setListNameInput] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [region, setRegion] = useState("");
+  const [requestCallback, setRequestCallback] = useState(false);
+
+  const [submittingChannel, setSubmittingChannel] = useState<"whatsapp" | "email" | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState<string | null>(null);
+
+  if (!isDrawerOpen) return null;
+
+  const handleSaveFacilityList = () => {
+    const cleanName = listNameInput.trim() || "My Facility Reorder List";
+    if (items.length === 0) return;
+    const filtered = savedLists.filter((l) => l.name !== cleanName);
+    writeLists([{ name: cleanName, items }, ...filtered]);
+    setListNameInput("");
+    setSuccessMsg(`Saved "${cleanName}" for quick 2-click reordering.`);
+  };
+
+  const handleLoadList = (list: SavedFacilityList) => {
+    clearBasket();
+    list.items.forEach((item) => addItem(item));
+    setSuccessMsg(`Loaded "${list.name}" into your quote basket.`);
+  };
+
+  const handleSubmit = async (channel: "whatsapp" | "email") => {
+    if (submittingChannel !== null) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setWhatsappFallbackUrl(null);
+
+    const payload = {
+      companyName,
+      contactName,
+      phone,
+      email,
+      region,
+      requestCallback,
+      channel,
+      items,
+    };
+
+    const validated = RfqSubmissionSchema.safeParse(payload);
+    if (!validated.success) {
+      setErrorMsg(
+        validated.error.issues[0]?.message ?? "Please fill in your facility contact details."
+      );
+      return;
+    }
+
+    setSubmittingChannel(channel);
+    try {
+      const res = await fetch("/api/rfq", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validated.data),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        rfqRef?: string;
+        emailDelivered?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.ok || !json.rfqRef) {
+        setErrorMsg(json.error ?? "Unable to save quote request.");
+        return;
+      }
+
+      const waUrl = buildWhatsAppQuoteUrl(json.rfqRef, validated.data);
+
+      if (channel === "whatsapp") {
+        setWhatsappFallbackUrl(waUrl);
+        window.open(waUrl, "_blank", "noopener,noreferrer");
+        setSuccessMsg(
+          `Your quote #${json.rfqRef} is saved. If WhatsApp didn't open automatically, click 'Open WhatsApp' below.`
+        );
+      } else if (!json.emailDelivered) {
+        setWhatsappFallbackUrl(waUrl);
+        setErrorMsg(json.message ?? "Automatic email delivery is delayed.");
+      } else {
+        setSuccessMsg(json.message ?? `Quote #${json.rfqRef} sent.`);
+        clearBasket();
+      }
+    } catch {
+      setErrorMsg(
+        "Network error while sending quote. Please call +254 705 789 408 or try WhatsApp."
+      );
+    } finally {
+      setSubmittingChannel(null);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quote Basket"
+      className="no-print fixed inset-0 z-50 flex justify-end bg-[#0f3d68]/40"
+    >
+      <div className="flex h-full w-full max-w-[540px] flex-col bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[var(--color-border)] px-6 py-4">
+          <div>
+            <h2 className="text-2xl font-bold text-[var(--color-text)]">
+              Quote Basket ({totalCount})
+            </h2>
+            <p className="text-xs text-[var(--color-muted)]">
+              {totalCount === 0
+                ? "No items in basket yet â€” add a pack size to start"
+                : "Ready to send via WhatsApp or Email"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={closeDrawer}
+            data-hint="Close quote basket drawer"
+            data-hint-align="right"
+            aria-label="Close Quote Basket"
+            className="flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--color-border)] hover:bg-[var(--color-surface)]"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {items.length === 0 ? (
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center text-sm text-[var(--color-muted)]">
+              Your quote basket is empty. Choose a pack size (such as{" "}
+              <span className="font-mono">5Ltrs</span> or{" "}
+              <span className="font-mono">20Ltrs</span>) on any product to add it.
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {items.map((item) => (
+                <li
+                  key={`${item.slug}-${item.packSize}`}
+                  className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[var(--color-text)]">
+                      {item.canonicalName}{" "}
+                      <span className="font-mono text-xs text-[var(--color-brand-blue)]">
+                        {item.code}
+                      </span>
+                    </p>
+                    <p className="font-mono text-xs tabular-nums text-[var(--color-muted)]">
+                      Pack: {item.packSize}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-hint="Decrease quantity by one"
+                      aria-label={`Decrease ${item.canonicalName} quantity`}
+                      onClick={() => updateQuantity(item.slug, item.packSize, -1)}
+                      className="flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--color-border)] bg-white"
+                    >
+                      <Minus className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <span className="w-8 text-center font-mono text-sm font-bold tabular-nums">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      data-hint="Increase quantity by one"
+                      aria-label={`Increase ${item.canonicalName} quantity`}
+                      onClick={() => updateQuantity(item.slug, item.packSize, 1)}
+                      className="flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--color-border)] bg-white"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      data-hint="Remove item from quote basket"
+                      data-hint-align="right"
+                      aria-label={`Remove ${item.canonicalName}`}
+                      onClick={() => removeItem(item.slug, item.packSize)}
+                      className="flex h-11 w-11 items-center justify-center rounded-[6px] text-[var(--color-primary)] hover:bg-red-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Save / Reload Facility Lists (Quick Reorder) */}
+          <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-brand-navy)] uppercase">
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              Quick Reorder Â· Saved Facility Lists
+            </p>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="text"
+                value={listNameInput}
+                onChange={(e) => setListNameInput(e.target.value)}
+                placeholder="e.g. Dairy Plant Monthly CIP List"
+                className="min-h-[40px] flex-1 rounded-[6px] border border-[var(--color-border)] bg-white px-3 text-xs"
+              />
+              <button
+                type="button"
+                disabled={items.length === 0}
+                onClick={handleSaveFacilityList}
+                data-hint="Save basket locally for quick reorder"
+                data-hint-align="right"
+                className="min-h-[40px] rounded-[6px] bg-[var(--color-brand-blue)] px-3 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Save List
+              </button>
+            </div>
+            {savedLists.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {savedLists.map((list) => (
+                  <button
+                    key={list.name}
+                    type="button"
+                    onClick={() => handleLoadList(list)}
+                    data-hint="Load saved items into basket"
+                    className="rounded-[4px] border border-[var(--color-brand-blue)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-navy)] hover:bg-[var(--color-nav-active-bg)]"
+                  >
+                    {list.name} ({list.items.length})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Facility Details */}
+          <div className="space-y-3 border-t border-[var(--color-surface-alt)] pt-5">
+            <h3 className="text-base font-bold text-[var(--color-text)]">
+              Facility Contact Details
+            </h3>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                Company / Facility Name *
+              </label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="e.g. Savannah Dairy Processors Ltd"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                  Contact Name *
+                </label>
+                <input
+                  type="text"
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  placeholder="Full name"
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                  Phone / WhatsApp *
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+254 705 789 408"
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                  Work Email
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="procurement@company.co.ke"
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                  Region / Town
+                </label>
+                <input
+                  type="text"
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  placeholder="e.g. Thika / Nairobi"
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                />
+              </div>
+            </div>
+
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm">
+              <input
+                type="checkbox"
+                checked={requestCallback}
+                onChange={(e) => setRequestCallback(e.target.checked)}
+                className="h-4 w-4 accent-[var(--color-eco)]"
+              />
+              <span className="font-medium text-[var(--color-text)]">
+                Request a phone callback (ideal for low-bandwidth sites)
+              </span>
+            </label>
+          </div>
+
+          {errorMsg && (
+            <div className="flex items-start gap-2 rounded-[6px] border border-[var(--color-primary)] bg-red-50 p-3 text-sm text-[var(--color-primary)]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="flex items-start gap-2 rounded-[6px] border border-[var(--color-eco)] bg-emerald-50 p-3 text-sm text-[var(--color-eco)]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {whatsappFallbackUrl && (
+            <a
+              href={whatsappFallbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-hint="Open pre-filled WhatsApp message"
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-[6px] border border-[var(--color-eco)] bg-white px-4 text-sm font-bold text-[var(--color-eco)]"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Open WhatsApp Manually
+            </a>
+          )}
+        </div>
+
+        {/* Sticky Footer Actions */}
+        <div className="space-y-2.5 border-t border-[var(--color-border)] bg-white px-6 py-4">
+          <button
+            type="button"
+            disabled={items.length === 0 || submittingChannel !== null}
+            onClick={() => handleSubmit("whatsapp")}
+            data-hint={
+              items.length === 0
+                ? "Add at least one item to send"
+                : "Send quote basket via WhatsApp"
+            }
+            data-hint-pos="top"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--color-eco)] px-4 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submittingChannel === "whatsapp" ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Sending...
+              </>
+            ) : (
+              <>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Send Quote via WhatsApp
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={items.length === 0 || submittingChannel !== null}
+            onClick={() => handleSubmit("email")}
+            data-hint={
+              items.length === 0
+                ? "Add at least one item to send"
+                : "Email quote request to Elab sales"
+            }
+            data-hint-pos="top"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--color-primary)] px-4 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submittingChannel === "email" ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Sending...
+              </>
+            ) : (
+              <>
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                Send Quote via Email
+              </>
+            )}
+          </button>
+
+          {items.length === 0 && (
+            <p className="text-center text-xs text-[var(--color-muted)]">
+              Add at least one product pack size to enable quote submission.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+===== END: src/components/rfq/QuoteBasketDrawer.tsx =====
+
+===== START: src/features/admin/rbac.ts =====
+export type AdminRole = "super_admin" | "staff";
+
+export type WriterPublishMode = "requires_approval" | "direct_publish";
+export type SalesQuoteScope = "all" | "assigned_only";
+export type ArticleStatus = "draft" | "pending_approval" | "published";
+
+export interface StaffPermissions {
+  canEditCatalog: boolean;
+  canHandleQuotes: boolean;
+  salesQuoteScope: SalesQuoteScope;
+  isArticleWriter: boolean;
+  writerPublishMode: WriterPublishMode;
+}
+
+export const DEFAULT_STAFF_PERMISSIONS: StaffPermissions = {
+  canEditCatalog: false,
+  canHandleQuotes: false,
+  salesQuoteScope: "assigned_only",
+  isArticleWriter: false,
+  writerPublishMode: "requires_approval",
+};
+
+export const SUPER_ADMIN_PERMISSIONS: StaffPermissions = {
+  canEditCatalog: true,
+  canHandleQuotes: true,
+  salesQuoteScope: "all",
+  isArticleWriter: true,
+  writerPublishMode: "direct_publish",
+};
+
+export interface RbacActor {
+  role: AdminRole;
+  status?: "ACTIVE" | "ARCHIVED";
+  permissions: StaffPermissions;
+}
+
+export type AdminCapability =
+  | "catalog:write"
+  | "quotes:view"
+  | "quotes:handle"
+  | "articles:write"
+  | "articles:publish"
+  | "articles:feature"
+  | "site:manage"
+  | "users:manage";
+
+export function hasCapability(actor: RbacActor, cap: AdminCapability): boolean {
+  if (actor.status === "ARCHIVED") return false;
+  if (actor.role === "super_admin") return true;
+
+  switch (cap) {
+    case "catalog:write":
+      return actor.permissions.canEditCatalog;
+    case "quotes:view":
+    case "quotes:handle":
+      return actor.permissions.canHandleQuotes;
+    case "articles:write":
+      return actor.permissions.isArticleWriter;
+    case "articles:publish":
+      return (
+        actor.permissions.isArticleWriter &&
+        actor.permissions.writerPublishMode === "direct_publish"
+      );
+    case "articles:feature":
+    case "site:manage":
+    case "users:manage":
+      return false;
+  }
+}
+
+export function canTransitionArticleStatus(
+  actor: RbacActor,
+  targetStatus: ArticleStatus
+): boolean {
+  if (!hasCapability(actor, "articles:write")) return false;
+  if (targetStatus === "published") {
+    return hasCapability(actor, "articles:publish");
+  }
+  return true;
+}
+===== END: src/features/admin/rbac.ts =====
+
+===== START: src/features/admin/editorial.ts =====
+import type { ProductFactSheet } from "@/features/catalog/schema";
+import type { ArticleStatus } from "./rbac";
+
+export type ArticleBlock =
+  | { id: string; type: "richtext"; heading?: string; body: string }
+  | { id: string; type: "image"; url: string; caption: string }
+  | {
+      id: string;
+      type: "social";
+      platform: "x" | "youtube" | "facebook";
+      url: string;
+    }
+  | {
+      id: string;
+      type: "whatsapp";
+      ctaLabel: string;
+      prefilledMessage: string;
+      phoneNumber: string;
+    }
+  | { id: string; type: "product"; productSlug: string };
+
+export interface EditorialArticle {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  heroImageUrl: string;
+  categorySlug: string;
+  tags: string[];
+  relatedProductSlugs: string[];
+  blocks: ArticleBlock[];
+  status: ArticleStatus;
+  isFeatured: boolean;
+  featuredForMenu: boolean;
+  authorEmail: string;
+  authorName: string;
+  approvedByEmail: string | null;
+  publishedAt: string | null;
+  socialPublishedAt: string | null;
+  viewCountTotal: number;
+}
+
+export interface ArticleViewRecord {
+  articleId: string;
+  sessionHash: string;
+  viewedAtMs: number;
+}
+
+const ALLOWED_EMBED_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "youtu.be",
+  "x.com",
+  "www.x.com",
+  "twitter.com",
+  "www.twitter.com",
+  "facebook.com",
+  "www.facebook.com",
+]);
+
+/** Property 3: Strict Embed URL Whitelist Sanitizer */
+export function isAllowedSocialEmbedUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:") return false;
+    return ALLOWED_EMBED_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/** Invariant I2: Published articles require heroImageUrl, categorySlug, and >= 1 tag */
+export function validateArticleForPublish(article: {
+  title: string;
+  heroImageUrl: string;
+  categorySlug: string;
+  tags: string[];
+  excerpt: string;
+}): string | null {
+  if (!article.title.trim()) return "Article title is required.";
+  if (!article.heroImageUrl.trim()) {
+    return "Hero image is required before publishing (needed for OpenGraph previews).";
+  }
+  if (!article.categorySlug.trim()) return "Category is required.";
+  if (article.tags.length < 1) {
+    return "At least 1 tag is required before publishing.";
+  }
+  if (article.excerpt.length > 180) {
+    return "Excerpt must be 180 characters or fewer.";
+  }
+  return null;
+}
+
+/** Invariant I3: Similar Articles (Excludes self, published only, max 3, ranked by tag overlap) */
+export function getSimilarArticles(
+  current: EditorialArticle,
+  allArticles: EditorialArticle[],
+  limit = 3
+): EditorialArticle[] {
+  const currentTags = new Set(current.tags);
+  return allArticles
+    .filter((a) => a.id !== current.id && a.status === "published")
+    .map((a) => {
+      const overlap = a.tags.filter((t) => currentTags.has(t)).length;
+      return { article: a, overlap };
+    })
+    .sort((a, b) => {
+      if (b.overlap !== a.overlap) return b.overlap - a.overlap;
+      return (b.article.publishedAt ?? "").localeCompare(a.article.publishedAt ?? "");
+    })
+    .slice(0, limit)
+    .map((item) => item.article);
+}
+
+/** Invariant I3: Matching Sidebar Products (Max 4, explicit overrides first, then tag overlap, then category) */
+export function getSidebarProductsForArticle(
+  article: EditorialArticle,
+  products: ProductFactSheet[],
+  limit = 4
+): ProductFactSheet[] {
+  const explicit = new Set(article.relatedProductSlugs);
+  const articleTags = new Set(article.tags);
+
+  return [...products]
+    .map((p) => {
+      const isExplicit = explicit.has(p.slug) ? 100 : 0;
+      const tagOverlap = p.tags.filter((t) => articleTags.has(t)).length * 10;
+      const sameCategory = p.categoryId === article.categorySlug ? 5 : 0;
+      return { product: p, score: isExplicit + tagOverlap + sameCategory };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((item) => item.product);
+}
+
+/** Product Page -> Related Technical Guides (Max 3, featured first) */
+export function getRelatedArticlesForProduct(
+  product: ProductFactSheet,
+  allArticles: EditorialArticle[],
+  limit = 3
+): EditorialArticle[] {
+  const productTags = new Set(product.tags);
+  return allArticles
+    .filter((a) => a.status === "published")
+    .map((a) => {
+      const explicit = a.relatedProductSlugs.includes(product.slug) ? 100 : 0;
+      const overlap = a.tags.filter((t) => productTags.has(t)).length * 10;
+      const sameCat = a.categorySlug === product.categoryId ? 5 : 0;
+      return { article: a, score: explicit + overlap + sameCat };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.article.isFeatured !== b.article.isFeatured) {
+        return a.article.isFeatured ? -1 : 1;
+      }
+      return (b.article.publishedAt ?? "").localeCompare(a.article.publishedAt ?? "");
+    })
+    .slice(0, limit)
+    .map((item) => item.article);
+}
+
+/** Invariant I4: Strict 60-Day Rolling Trending Window */
+export const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+
+export function countTrendingViews(
+  articleId: string,
+  views: ArticleViewRecord[],
+  nowMs: number
+): number {
+  const cutoff = nowMs - SIXTY_DAYS_MS;
+  return views.filter(
+    (v) => v.articleId === articleId && v.viewedAtMs >= cutoff && v.viewedAtMs <= nowMs
+  ).length;
+}
+
+export function getTrendingArticles(
+  articles: EditorialArticle[],
+  views: ArticleViewRecord[],
+  nowMs: number,
+  limit = 3
+): Array<{ article: EditorialArticle; rolling60dViews: number }> {
+  return articles
+    .filter((a) => a.status === "published")
+    .map((article) => ({
+      article,
+      rolling60dViews: countTrendingViews(article.id, views, nowMs),
+    }))
+    .sort((a, b) => b.rolling60dViews - a.rolling60dViews)
+    .slice(0, limit);
+}
+
+/** Invariant I5: Idempotent Social Auto-Publish Transition */
+export function applyIdempotentSocialPublish(
+  previousStatus: ArticleStatus | null,
+  article: EditorialArticle,
+  nowIso: string
+): { updated: EditorialArticle; shouldBroadcastSocial: boolean } {
+  const isFirstPublish =
+    previousStatus !== "published" &&
+    article.status === "published" &&
+    article.socialPublishedAt === null;
+
+  if (!isFirstPublish) {
+    return { updated: article, shouldBroadcastSocial: false };
+  }
+
+  return {
+    updated: {
+      ...article,
+      publishedAt: article.publishedAt ?? nowIso,
+      socialPublishedAt: nowIso,
+    },
+    shouldBroadcastSocial: true,
+  };
+}
+===== END: src/features/admin/editorial.ts =====
+
+===== START: src/features/admin/auth-store.ts =====
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "crypto";
+import { cookies } from "next/headers";
+import { PRODUCTS as SEED_PRODUCTS } from "@/features/catalog/products-data";
+import type { ProductFactSheet } from "@/features/catalog/schema";
+import { UNIFIED_CATEGORIES, type UnifiedCategory } from "@/features/catalog/taxonomy";
+import type { QuoteLineItem } from "@/features/rfq/schema";
+import {
+  applyIdempotentSocialPublish,
+  type ArticleViewRecord,
+  type EditorialArticle,
+} from "./editorial";
+import {
+  DEFAULT_STAFF_PERMISSIONS,
+  SUPER_ADMIN_PERMISSIONS,
+  type AdminRole,
+  type StaffPermissions,
+} from "./rbac";
+
+export const SESSION_COOKIE = "elab_admin_session";
+
+export interface AdminSession {
+  email: string;
+  name: string;
+  bio: string;
+  role: AdminRole;
+  permissions: StaffPermissions;
+  exp: number;
+}
+
+export interface StoredAdminUser {
+  id: string;
+  email: string;
+  name: string;
+  bio: string;
+  role: AdminRole;
+  permissions: StaffPermissions;
+  passwordHash: string;
+  status: "ACTIVE" | "ARCHIVED";
+  createdAt: string;
+}
+
+export interface StoredInvite {
+  id: string;
+  email: string;
+  permissions: StaffPermissions;
+  tokenHash: string;
+  invitedBy: string;
+  expiresAt: number;
+  used: boolean;
+}
+
+export interface UserActivityEntry {
+  id: string;
+  actorEmail: string;
+  actorName: string;
+  actorRole: AdminRole;
+  action: string;
+  target: string;
+  timestamp: string;
+}
+
+export interface StoredQuote {
+  rfqRef: string;
+  companyName: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  region?: string;
+  channel: "whatsapp" | "email";
+  requestCallback: boolean;
+  items: QuoteLineItem[];
+  status: "pending" | "handled";
+  handledByEmail: string | null;
+  handledByName: string | null;
+  handledAt: string | null;
+  notes: string;
+  createdAt: string;
+}
+
+export interface BranchLocation {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+}
+
+export interface MegaMenuSpotlightRule {
+  categorySlug: string;
+  type: "product" | "article";
+  targetSlug: string;
+}
+
+export interface SiteConfig {
+  heroHeadline: string;
+  heroSubheadline: string;
+  aboutStory: string;
+  primaryPhone: string;
+  primaryEmail: string;
+  whatsappNumber: string;
+  branches: BranchLocation[];
+  categories: UnifiedCategory[];
+  menuSpotlights: MegaMenuSpotlightRule[];
+}
+
+export function getRootAdminEmail(): string {
+  return (process.env.ADMIN_ROOT_EMAIL ?? "admin@elabchemicals.com").toLowerCase();
+}
+
+function getRootAdminPassword(): string {
+  const envPassword = process.env.ADMIN_ROOT_PASSWORD;
+  if (process.env.NODE_ENV === "production" && !envPassword) {
+    throw new Error("ADMIN_ROOT_PASSWORD must be configured in production.");
+  }
+  return envPassword ?? "ElabAdmin2026!";
+}
+
+function getSessionSecret(): string {
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (process.env.NODE_ENV === "production" && !secret) {
+    throw new Error("ADMIN_SESSION_SECRET must be configured in production.");
+  }
+  return secret ?? "dev-only-elab-session-secret-change-me";
+}
+
+const SEED_ARTICLES: EditorialArticle[] = [
+  {
+    id: "art-1",
+    title: "Optimizing Dairy CIP Cycles to Cut Water & Energy Costs by 22%",
+    slug: "optimizing-dairy-cip-cycles",
+    excerpt:
+      "How automated conductivity dosing and Alkatex G titration checks cut thermal rinse loss in East African milk plants.",
+    heroImageUrl: "/images/elab-logo.jpg",
+    categorySlug: "cip-sip-sanitizers",
+    tags: ["dairy", "cost-optimization", "stainless-steel"],
+    relatedProductSlugs: ["alkatex-g", "supacid-pn", "paraxyl-ls"],
+    blocks: [
+      {
+        id: "b1",
+        type: "richtext",
+        heading: "Why Conductivity Control Matters in Dairy CIP",
+        body: "Most milk processing plants lose significant caustic detergent and heated water during uncalibrated rinse transitions. Validating Alkatex G conductivity cutoffs keeps caustic recovery sharp and protects stainless steel 304/316 circuits.",
+      },
+      { id: "b2", type: "product", productSlug: "alkatex-g" },
+      {
+        id: "b3",
+        type: "whatsapp",
+        ctaLabel: "Request a Free Dairy CIP Titration Audit",
+        prefilledMessage:
+          "Hello Elab Technical Team, we would like to book a dairy CIP audit.",
+        phoneNumber: "254705789408",
+      },
+    ],
+    status: "published",
+    isFeatured: true,
+    featuredForMenu: false,
+    authorEmail: getRootAdminEmail(),
+    authorName: "Overall Admin",
+    approvedByEmail: getRootAdminEmail(),
+    publishedAt: "2026-12-01T08:00:00.000Z",
+    socialPublishedAt: "2026-12-01T08:00:00.000Z",
+    viewCountTotal: 184,
+  },
+  {
+    id: "art-2",
+    title: "Safe Quat vs. Peracetic Acid Terminal Sanitization",
+    slug: "quat-vs-paa-sanitization",
+    excerpt:
+      "Comparing cold-rinse PAA decomposition with surface-active quaternary ammonium sanitizers in beverage and food plants.",
+    heroImageUrl: "/images/elab-logo.jpg",
+    categorySlug: "cip-sip-sanitizers",
+    tags: ["brewery", "food-safety", "biofilm"],
+    relatedProductSlugs: ["paraxyl-ls"],
+    blocks: [
+      {
+        id: "b4",
+        type: "richtext",
+        heading: "Choosing Between PAA and Quat",
+        body: "Closed beverage and aseptic circuits favor Paraxyl LS because peracetic acid decomposes cleanly into water, oxygen, and acetic acid without foam.",
+      },
+      { id: "b5", type: "product", productSlug: "paraxyl-ls" },
+    ],
+    status: "published",
+    isFeatured: false,
+    featuredForMenu: false,
+    authorEmail: getRootAdminEmail(),
+    authorName: "Overall Admin",
+    approvedByEmail: getRootAdminEmail(),
+    publishedAt: "2026-11-18T08:00:00.000Z",
+    socialPublishedAt: "2026-11-18T08:00:00.000Z",
+    viewCountTotal: 142,
+  },
+  {
+    id: "art-3",
+    title: "Preventing Boiler Scale & Oxygen Pitting in Steam Plants",
+    slug: "preventing-boiler-scale",
+    excerpt:
+      "Protecting feedwater tanks, boiler tubes, and condensate lines with tailored Boilerguard and Steamguard dosing.",
+    heroImageUrl: "/images/elab-logo.jpg",
+    categorySlug: "process-water-treatment",
+    tags: ["water-treatment", "scale-removal", "cost-optimization"],
+    relatedProductSlugs: ["boilerguard-bg-63", "steamguard-301"],
+    blocks: [
+      {
+        id: "b6",
+        type: "richtext",
+        heading: "Feedwater Hardness & Oxygen Control",
+        body: "Even a 1mm calcium carbonate scale layer increases boiler fuel consumption noticeably. Regular feedwater testing paired with Boilerguard BG 63 keeps heat transfer surfaces clean.",
+      },
+      { id: "b7", type: "product", productSlug: "boilerguard-bg-63" },
+    ],
+    status: "published",
+    isFeatured: false,
+    featuredForMenu: false,
+    authorEmail: getRootAdminEmail(),
+    authorName: "Overall Admin",
+    approvedByEmail: getRootAdminEmail(),
+    publishedAt: "2026-10-25T08:00:00.000Z",
+    socialPublishedAt: "2026-10-25T08:00:00.000Z",
+    viewCountTotal: 119,
+  },
+];
+
+const globalStore = globalThis as unknown as {
+  __elabUsers2?: StoredAdminUser[];
+  __elabInvites2?: StoredInvite[];
+  __elabActivity2?: UserActivityEntry[];
+  __elabQuotes2?: StoredQuote[];
+  __elabProducts2?: ProductFactSheet[];
+  __elabArticles2?: EditorialArticle[];
+  __elabViews2?: ArticleViewRecord[];
+  __elabSiteConfig2?: SiteConfig;
+  __elabRootProfile2?: { name: string; bio: string; passwordOverride?: string };
+};
+
+const rootProfile = (globalStore.__elabRootProfile2 ??= {
+  name: "Overall Admin",
+  bio: "Head Office Technical & Platform Administrator â€” Thika.",
+});
+
+const usersStore = (globalStore.__elabUsers2 ??= []);
+const invitesStore = (globalStore.__elabInvites2 ??= []);
+const activityStore = (globalStore.__elabActivity2 ??= [
+  {
+    id: "act-1",
+    actorEmail: getRootAdminEmail(),
+    actorName: "Overall Admin",
+    actorRole: "super_admin",
+    action: "VERIFIED_CATALOG",
+    target: "Alkatex G (72003) & Adox 19 (72013)",
+    timestamp: "09:15 EAT",
+  },
+]);
+
+const quotesStore = (globalStore.__elabQuotes2 ??= [
+  {
+    rfqRef: "RFQ-1042",
+    companyName: "Savannah Dairy Processors Ltd",
+    contactName: "Daniel Kamau",
+    phone: "+254 712 345 678",
+    email: "procurement@savannahdairy.co.ke",
+    region: "Thika",
+    channel: "whatsapp",
+    requestCallback: false,
+    items: [
+      {
+        slug: "alkatex-g",
+        code: "72003",
+        canonicalName: "Alkatex G",
+        packSize: "20Ltrs",
+        quantity: 4,
+      },
+    ],
+    status: "pending",
+    handledByEmail: null,
+    handledByName: null,
+    handledAt: null,
+    notes: "",
+    createdAt: "2026-12-05 09:30 EAT",
+  },
+  {
+    rfqRef: "RFQ-1041",
+    companyName: "Rift Valley Bottlers",
+    contactName: "Mary Wanjiku",
+    phone: "+254 722 110 400",
+    email: "ops@rvbottlers.co.ke",
+    region: "Nakuru",
+    channel: "email",
+    requestCallback: true,
+    items: [
+      {
+        slug: "lubrasol-sp",
+        code: "72005",
+        canonicalName: "Lubrasol SP",
+        packSize: "200Ltrs",
+        quantity: 2,
+      },
+    ],
+    status: "handled",
+    handledByEmail: getRootAdminEmail(),
+    handledByName: "Overall Admin",
+    handledAt: "2026-12-04 16:10 EAT",
+    notes: "Sent pro-forma invoice and Lubrasol SP TDS PDF.",
+    createdAt: "2026-12-04 14:20 EAT",
+  },
+]);
+
+const productsStore = (globalStore.__elabProducts2 ??= [...SEED_PRODUCTS]);
+const articlesStore = (globalStore.__elabArticles2 ??= [...SEED_ARTICLES]);
+const viewsStore = (globalStore.__elabViews2 ??= [
+  { articleId: "art-1", sessionHash: "seed-1", viewedAtMs: Date.UTC(2026, 11, 4) },
+  { articleId: "art-1", sessionHash: "seed-2", viewedAtMs: Date.UTC(2026, 11, 3) },
+  { articleId: "art-2", sessionHash: "seed-3", viewedAtMs: Date.UTC(2026, 11, 2) },
+  { articleId: "art-3", sessionHash: "seed-4", viewedAtMs: Date.UTC(2026, 11, 1) },
+]);
+
+const siteConfigStore = (globalStore.__elabSiteConfig2 ??= {
+  heroHeadline:
+    "Effective, Economical & Environmentally Friendly Hygiene Solutions",
+  heroSubheadline:
+    "Tailor-made industrial chemicals, CIP/SIP sanitation, and on-site technical programs engineered for food & beverage, hospitality, and healthcare.",
+  aboutStory:
+    "Founded in 1995 and headquartered in Thika, Elab Chemicals Ltd formulates high-performance sanitation and water treatment systems across East Africa.",
+  primaryPhone: "+254 (0) 705 789 408",
+  primaryEmail: "info@elabchemicals.com",
+  whatsappNumber: "254705789408",
+  branches: [
+    {
+      id: "thika-hq",
+      name: "Thika Head Office & Lab",
+      address: "Kenyatta Avenue, Munene Area, P.O. Box 1068 - 01000",
+      city: "Thika, Kenya",
+      phone: "+254 (0) 705 789 408",
+      email: "info@elabchemicals.com",
+    },
+  ],
+  categories: [...UNIFIED_CATEGORIES],
+  menuSpotlights: [
+    { categorySlug: "cip-sip-sanitizers", type: "product", targetSlug: "alkatex-g" },
+    { categorySlug: "foam-cleaning-cop", type: "product", targetSlug: "adox-19" },
+  ],
+});
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, expectedHex] = stored.split(":");
+  if (!salt || !expectedHex) return false;
+  const derived = scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, "hex");
+  if (derived.length !== expected.length) return false;
+  return timingSafeEqual(derived, expected);
+}
+
+export function signSession(session: AdminSession): string {
+  const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
+  const sig = createHmac("sha256", getSessionSecret())
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+export function verifySessionToken(token: string | undefined): AdminSession | null {
+  if (!token) return null;
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) return null;
+  const expectedSig = createHmac("sha256", getSessionSecret())
+    .update(payload)
+    .digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as AdminSession;
+    if (Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function getAdminSession(): Promise<AdminSession | null> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(SESSION_COOKIE)?.value;
+  const parsed = verifySessionToken(raw);
+  if (!parsed) return null;
+
+  // Enforce live archive/permission status
+  if (parsed.role === "staff") {
+    const staffUser = usersStore.find((u) => u.email === parsed.email);
+    if (!staffUser || staffUser.status === "ARCHIVED") return null;
+    return {
+      ...parsed,
+      name: staffUser.name,
+      bio: staffUser.bio,
+      permissions: staffUser.permissions,
+    };
+  }
+
+  return {
+    ...parsed,
+    name: rootProfile.name,
+    bio: rootProfile.bio,
+    permissions: SUPER_ADMIN_PERMISSIONS,
+  };
+}
+
+export function authenticateUser(
+  emailInput: string,
+  passwordInput: string
+): AdminSession | null {
+  const email = emailInput.trim().toLowerCase();
+  const rootEmail = getRootAdminEmail();
+  const rootPassword = rootProfile.passwordOverride ?? getRootAdminPassword();
+
+  if (email === rootEmail && passwordInput === rootPassword) {
+    return {
+      email: rootEmail,
+      name: rootProfile.name,
+      bio: rootProfile.bio,
+      role: "super_admin",
+      permissions: SUPER_ADMIN_PERMISSIONS,
+      exp: Date.now() + 1000 * 60 * 60 * 8,
+    };
+  }
+
+  const user = usersStore.find((u) => u.email === email);
+  if (!user || user.status === "ARCHIVED") return null;
+  if (!verifyPassword(passwordInput, user.passwordHash)) return null;
+
+  return {
+    email: user.email,
+    name: user.name,
+    bio: user.bio,
+    role: "staff",
+    permissions: user.permissions,
+    exp: Date.now() + 1000 * 60 * 60 * 8,
+  };
+}
+
+export function createInvite(params: {
+  email: string;
+  permissions: StaffPermissions;
+  invitedBy: string;
+}): { rawToken: string; invite: StoredInvite } {
+  const normalizedEmail = params.email.trim().toLowerCase();
+  if (normalizedEmail === getRootAdminEmail()) {
+    throw new Error("Cannot invite the overall super admin email.");
+  }
+  const rawToken = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+
+  const invite: StoredInvite = {
+    id: randomBytes(8).toString("hex"),
+    email: normalizedEmail,
+    permissions: params.permissions,
+    tokenHash,
+    invitedBy: params.invitedBy,
+    expiresAt: Date.now() + 1000 * 60 * 60 * 24,
+    used: false,
+  };
+  invitesStore.unshift(invite);
+  return { rawToken, invite };
+}
+
+export function acceptInviteToken(params: {
+  rawToken: string;
+  fullName: string;
+  bio: string;
+  password: string;
+}): StoredAdminUser {
+  const tokenHash = createHash("sha256").update(params.rawToken).digest("hex");
+  const invite = invitesStore.find((i) => i.tokenHash === tokenHash);
+
+  if (!invite || invite.used || Date.now() > invite.expiresAt) {
+    throw new Error("This invite link is invalid or has expired.");
+  }
+
+  invite.used = true;
+  const user: StoredAdminUser = {
+    id: randomBytes(8).toString("hex"),
+    email: invite.email,
+    name: params.fullName.trim(),
+    bio: params.bio.trim(),
+    role: "staff",
+    permissions: invite.permissions,
+    passwordHash: hashPassword(params.password),
+    status: "ACTIVE",
+    createdAt: new Date().toISOString(),
+  };
+
+  const existingIdx = usersStore.findIndex((u) => u.email === user.email);
+  if (existingIdx >= 0) usersStore[existingIdx] = user;
+  else usersStore.push(user);
+
+  recordUserActivity({
+    actorEmail: user.email,
+    actorName: user.name,
+    actorRole: "staff",
+    action: "ACCEPTED_INVITE",
+    target: "Activated staff account & set profile",
+  });
+
+  return user;
+}
+
+export function updateOwnProfile(params: {
+  email: string;
+  role: AdminRole;
+  fullName: string;
+  bio: string;
+  newPassword?: string;
+}): void {
+  if (params.role === "super_admin") {
+    rootProfile.name = params.fullName.trim();
+    rootProfile.bio = params.bio.trim();
+    if (params.newPassword) {
+      rootProfile.passwordOverride = params.newPassword;
+    }
+    return;
+  }
+
+  const user = usersStore.find((u) => u.email === params.email);
+  if (!user) throw new Error("User not found.");
+  user.name = params.fullName.trim();
+  user.bio = params.bio.trim();
+  if (params.newPassword) {
+    user.passwordHash = hashPassword(params.newPassword);
+  }
+}
+
+export function adminManageStaff(params: {
+  targetEmail: string;
+  action: "update_permissions" | "reset_password" | "archive" | "unarchive" | "delete";
+  permissions?: StaffPermissions;
+  tempPassword?: string;
+}): void {
+  const email = params.targetEmail.trim().toLowerCase();
+  if (email === getRootAdminEmail() && params.action !== "reset_password") {
+    throw new Error("Cannot archive or delete the overall super admin.");
+  }
+
+  if (email === getRootAdminEmail() && params.action === "reset_password") {
+    if (!params.tempPassword || params.tempPassword.length < 10) {
+      throw new Error("Password must be at least 10 characters.");
+    }
+    rootProfile.passwordOverride = params.tempPassword;
+    return;
+  }
+
+  const idx = usersStore.findIndex((u) => u.email === email);
+  if (idx < 0) throw new Error("Staff account not found.");
+
+  switch (params.action) {
+    case "update_permissions":
+      if (params.permissions) usersStore[idx].permissions = params.permissions;
+      break;
+    case "reset_password":
+      if (!params.tempPassword || params.tempPassword.length < 10) {
+        throw new Error("Temporary password must be at least 10 characters.");
+      }
+      usersStore[idx].passwordHash = hashPassword(params.tempPassword);
+      break;
+    case "archive":
+      usersStore[idx].status = "ARCHIVED";
+      break;
+    case "unarchive":
+      usersStore[idx].status = "ACTIVE";
+      break;
+    case "delete":
+      usersStore.splice(idx, 1);
+      break;
+  }
+}
+
+export function recordUserActivity(input: {
+  actorEmail: string;
+  actorName: string;
+  actorRole: AdminRole;
+  action: string;
+  target: string;
+}): UserActivityEntry {
+  const entry: UserActivityEntry = {
+    id: `act-${randomBytes(4).toString("hex")}`,
+    actorEmail: input.actorEmail,
+    actorName: input.actorName,
+    actorRole: input.actorRole,
+    action: input.action,
+    target: input.target,
+    timestamp: new Date().toLocaleTimeString("en-KE", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  };
+  activityStore.unshift(entry);
+  return entry;
+}
+
+export interface TeamMemberRecord {
+  email: string;
+  name: string;
+  bio: string;
+  role: AdminRole;
+  permissions: StaffPermissions;
+  status: "ACTIVE" | "INVITED" | "ARCHIVED";
+}
+
+export function listTeamMembers(): TeamMemberRecord[] {
+  const rootEmail = getRootAdminEmail();
+  const activeOrArchived: TeamMemberRecord[] = usersStore.map((u) => ({
+    email: u.email,
+    name: u.name,
+    bio: u.bio,
+    role: "staff",
+    permissions: u.permissions,
+    status: u.status,
+  }));
+
+  const pendingInvites: TeamMemberRecord[] = invitesStore
+    .filter((i) => !i.used && Date.now() <= i.expiresAt)
+    .map((i) => ({
+      email: i.email,
+      name: "Pending Acceptance",
+      bio: "",
+      role: "staff",
+      permissions: i.permissions,
+      status: "INVITED",
+    }));
+
+  return [
+    {
+      email: rootEmail,
+      name: rootProfile.name,
+      bio: rootProfile.bio,
+      role: "super_admin",
+      permissions: SUPER_ADMIN_PERMISSIONS,
+      status: "ACTIVE",
+    },
+    ...activeOrArchived,
+    ...pendingInvites,
+  ];
+}
+
+export function listUserActivities(): UserActivityEntry[] {
+  return [...activityStore];
+}
+
+// Quotes Store Helpers
+export function addIncomingQuote(quote: Omit<StoredQuote, "status" | "handledByEmail" | "handledByName" | "handledAt" | "notes" | "createdAt">): StoredQuote {
+  const entry: StoredQuote = {
+    ...quote,
+    status: "pending",
+    handledByEmail: null,
+    handledByName: null,
+    handledAt: null,
+    notes: "",
+    createdAt: new Date().toLocaleString("en-KE"),
+  };
+  quotesStore.unshift(entry);
+  return entry;
+}
+
+export function listQuotesForSession(session: AdminSession): StoredQuote[] {
+  if (session.role === "super_admin") return [...quotesStore];
+  if (!session.permissions.canHandleQuotes) return [];
+  if (session.permissions.salesQuoteScope === "all") return [...quotesStore];
+  return quotesStore.filter((q) => q.handledByEmail === session.email);
+}
+
+export function updateQuoteStatus(params: {
+  rfqRef: string;
+  status: "pending" | "handled";
+  notes?: string;
+  actor: AdminSession;
+}): StoredQuote {
+  const quote = quotesStore.find((q) => q.rfqRef === params.rfqRef);
+  if (!quote) throw new Error("Quote not found.");
+
+  quote.status = params.status;
+  if (params.notes !== undefined) quote.notes = params.notes;
+  if (params.status === "handled") {
+    quote.handledByEmail = params.actor.email;
+    quote.handledByName = params.actor.name;
+    quote.handledAt = new Date().toLocaleString("en-KE");
+  } else {
+    quote.handledByEmail = null;
+    quote.handledByName = null;
+    quote.handledAt = null;
+  }
+  return quote;
+}
+
+// Catalog Store Helpers
+export function listAdminProducts(): ProductFactSheet[] {
+  return [...productsStore];
+}
+
+export function upsertAdminProduct(product: ProductFactSheet): ProductFactSheet {
+  const idx = productsStore.findIndex((p) => p.slug === product.slug);
+  if (idx >= 0) productsStore[idx] = product;
+  else productsStore.unshift(product);
+  return product;
+}
+
+// Editorial Articles Store Helpers
+export function listAllArticles(): EditorialArticle[] {
+  return [...articlesStore];
+}
+
+export function getArticleBySlug(slug: string): EditorialArticle | undefined {
+  return articlesStore.find((a) => a.slug === slug);
+}
+
+export function upsertArticle(
+  incoming: EditorialArticle
+): { article: EditorialArticle; shouldBroadcastSocial: boolean } {
+  const idx = articlesStore.findIndex((a) => a.id === incoming.id || a.slug === incoming.slug);
+  const prevStatus = idx >= 0 ? articlesStore[idx].status : null;
+  const { updated, shouldBroadcastSocial } = applyIdempotentSocialPublish(
+    prevStatus,
+    incoming,
+    new Date().toISOString()
+  );
+
+  if (idx >= 0) articlesStore[idx] = updated;
+  else articlesStore.unshift(updated);
+
+  return { article: updated, shouldBroadcastSocial };
+}
+
+export function recordArticleView(articleId: string, sessionHash: string): void {
+  const nowMs = Date.now();
+  const oneDayMs = 24 * 60 * 60 * 1000;
+  const recentExists = viewsStore.some(
+    (v) =>
+      v.articleId === articleId &&
+      v.sessionHash === sessionHash &&
+      nowMs - v.viewedAtMs < oneDayMs
+  );
+  if (!recentExists) {
+    viewsStore.push({ articleId, sessionHash, viewedAtMs: nowMs });
+    const art = articlesStore.find((a) => a.id === articleId);
+    if (art) art.viewCountTotal += 1;
+  }
+}
+
+export function listArticleViews(): ArticleViewRecord[] {
+  return [...viewsStore];
+}
+
+// Site Config Helpers
+export function getSiteConfig(): SiteConfig {
+  return { ...siteConfigStore };
+}
+
+export function updateSiteConfig(patch: Partial<SiteConfig>): SiteConfig {
+  Object.assign(siteConfigStore, patch);
+  return getSiteConfig();
+}
+===== END: src/features/admin/auth-store.ts =====
+
+===== START: src/components/admin/AcceptInviteClient.tsx =====
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
+
+export function AcceptInviteClient() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [doneEmail, setDoneEmail] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setErrorMsg(null);
+
+    if (!token) {
+      setErrorMsg("Missing invite token. Please use the full link from your email.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg("Passwords do not match.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/accept-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, fullName, password }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        email?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error ?? "Unable to activate account.");
+        return;
+      }
+      setDoneEmail(json.email ?? "your account");
+    } catch {
+      setErrorMsg("Network error while activating account.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-md px-6 py-16">
+      <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-6">
+        <div className="flex items-center gap-2 text-[var(--color-brand-navy)]">
+          <KeyRound className="h-5 w-5" aria-hidden="true" />
+          <h1 className="text-xl font-extrabold">Accept Admin Invitation</h1>
+        </div>
+        <p className="mt-2 text-sm text-[var(--color-muted)]">
+          Set your name and password (minimum 10 characters) to activate your Elab Admin access.
+        </p>
+
+        {doneEmail ? (
+          <div className="mt-6 space-y-4">
+            <div className="flex items-start gap-2 rounded-[6px] border border-[var(--color-eco)] bg-emerald-50 p-3 text-sm text-[var(--color-eco)]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Account activated for {doneEmail}. You can now sign in.</span>
+            </div>
+            <Link
+              href="/admin"
+              data-hint="Go to Elab Admin sign-in page"
+              className="flex min-h-[44px] w-full items-center justify-center rounded-[6px] bg-[var(--color-primary)] text-sm font-bold text-white"
+            >
+              Sign In to Admin
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                Your Full Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                New Password (min 10 chars) *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={10}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                Confirm Password *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={10}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+              />
+            </div>
+
+            {errorMsg && (
+              <div className="flex items-start gap-2 rounded-[6px] border border-[var(--color-primary)] bg-red-50 p-3 text-xs text-[var(--color-primary)]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              data-hint="Save password and activate account"
+              className="flex min-h-[44px] w-full items-center justify-center rounded-[6px] bg-[var(--color-primary)] text-sm font-bold text-white disabled:opacity-50"
+            >
+              {submitting ? "Activating..." : "Set Password & Activate"}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+===== END: src/components/admin/AcceptInviteClient.tsx =====
+
+===== START: src/components/admin/AdminDashboardClient.tsx =====
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  CheckCircle2,
+  FileUp,
+  LogOut,
+  MailPlus,
+  Plus,
+  Shield,
+  ToggleLeft,
+  ToggleRight,
+  Users,
+} from "lucide-react";
+import type {
+  AdminSession,
+  UserActivityEntry,
+} from "@/features/admin/auth-store";
+import {
+  canAccessFeature,
+  type AdminRole,
+  type FeatureFlags,
+} from "@/features/admin/rbac";
+import { PRODUCTS } from "@/features/catalog/products-data";
+import { CATEGORY_VALUES, PACK_SIZE_VALUES } from "@/features/catalog/schema";
+
+interface TeamMemberSummary {
+  email: string;
+  name: string;
+  role: AdminRole;
+  status: "ACTIVE" | "INVITED";
+}
+
+interface AdminDashboardClientProps {
+  session: AdminSession;
+  initialBlogEnabled: boolean;
+  initialActivities: UserActivityEntry[];
+  initialTeam: TeamMemberSummary[];
+}
+
+const MOCK_LEDGER_ROWS = [
+  { seq: "#1042", facility: "Savannah Dairy", channel: "WhatsApp", status: "CRM Synced", bounce: false },
+  { seq: "#1041", facility: "Rift Valley Bottlers", channel: "Email", status: "Bounced Â· Call", bounce: true },
+  { seq: "#1040", facility: "Thika Referral Hosp.", channel: "Email", status: "Delivered", bounce: false },
+  { seq: "#1039", facility: "Highland Creameries", channel: "WhatsApp", status: "Quoted", bounce: false },
+];
+
+export function AdminDashboardClient({
+  session,
+  initialBlogEnabled,
+  initialActivities,
+  initialTeam,
+}: AdminDashboardClientProps) {
+  const router = useRouter();
+  const role = session.role;
+  const isOverallAdmin = role === "SUPER_ADMIN";
+
+  const [flags, setFlags] = useState<FeatureFlags>({
+    blogEnabled: initialBlogEnabled,
+    analyticsWidgetEnabled: true,
+    whatsappQuoteEnabled: true,
+    emailQuoteEnabled: true,
+  });
+
+  // Product Editor state
+  const [productName, setProductName] = useState("DryTexx SP10");
+  const [category, setCategory] = useState("cip-sip");
+  const [summary, setSummary] = useState(
+    "Fast-evaporating ready-to-use sanitizer for low-moisture processing zones."
+  );
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  // User Invite state (SUPER_ADMIN only)
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"CATALOG_EDITOR" | "SALES_REP">(
+    "CATALOG_EDITOR"
+  );
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
+  const [invitePreviewUrl, setInvitePreviewUrl] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+
+  // Team & Per-User Activity Widget state
+  const [team, setTeam] = useState<TeamMemberSummary[]>(initialTeam);
+  const [activities, setActivities] = useState<UserActivityEntry[]>(initialActivities);
+  const [selectedActorFilter, setSelectedActorFilter] = useState<string>("ALL");
+
+  const canEditProducts = canAccessFeature({
+    role,
+    permission: "product:write",
+    flags,
+  });
+  const canViewQuotes = canAccessFeature({
+    role,
+    permission: "quote:read",
+    flags,
+  });
+  const canToggleBlog = canAccessFeature({
+    role,
+    permission: "blog:toggle",
+    flags,
+  });
+
+  const actionCountsByUser = useMemo(() => {
+    const counts = new Map<string, { email: string; name: string; role: AdminRole; count: number }>();
+    for (const act of activities) {
+      const existing = counts.get(act.actorEmail);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(act.actorEmail, {
+          email: act.actorEmail,
+          name: act.actorName,
+          role: act.actorRole,
+          count: 1,
+        });
+      }
+    }
+    return Array.from(counts.values());
+  }, [activities]);
+
+  const filteredActivities = useMemo(() => {
+    if (selectedActorFilter === "ALL") return activities;
+    return activities.filter((a) => a.actorEmail === selectedActorFilter);
+  }, [activities, selectedActorFilter]);
+
+  const refreshActivityFeed = async () => {
+    const res = await fetch("/api/admin/activity");
+    if (res.ok) {
+      const json = (await res.json()) as {
+        activities: UserActivityEntry[];
+        team: TeamMemberSummary[];
+      };
+      setActivities(json.activities);
+      setTeam(json.team);
+    }
+  };
+
+  const logAction = async (action: string, target: string) => {
+    const res = await fetch("/api/admin/activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, target }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { activities: UserActivityEntry[] };
+      setActivities(json.activities);
+    }
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEditProducts) return;
+    setSavedNotice(`Saved "${productName}" and refreshed catalog cache.`);
+    await logAction("SAVED_PRODUCT", `${productName} (${category})`);
+  };
+
+  const handleToggleBlog = async () => {
+    if (!canToggleBlog) return;
+    const next = !flags.blogEnabled;
+    setFlags((prev) => ({ ...prev, blogEnabled: next }));
+    await fetch("/api/admin/flags", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ blogEnabled: next }),
+    });
+    await logAction("TOGGLED_BLOG_MENU", next ? "Blog ON" : "Blog OFF");
+    router.refresh();
+  };
+
+  const handleInviteUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOverallAdmin || inviting) return;
+    setInviteError(null);
+    setInviteNotice(null);
+    setInvitePreviewUrl(null);
+    setInviting(true);
+
+    try {
+      const res = await fetch("/api/admin/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        message?: string;
+        inviteUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.ok) {
+        setInviteError(json.error ?? "Unable to send invite.");
+        return;
+      }
+
+      setInviteNotice(json.message ?? "Invite created.");
+      setInvitePreviewUrl(json.inviteUrl ?? null);
+      setInviteEmail("");
+      await refreshActivityFeed();
+    } catch {
+      setInviteError("Network error while sending invite.");
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.refresh();
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--color-surface)]">
+      <div className="mx-auto grid max-w-[1440px] lg:grid-cols-12">
+        {/* Admin Sidebar */}
+        <aside className="flex flex-col justify-between bg-[var(--color-brand-navy)] p-6 text-white lg:col-span-3">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-base font-extrabold tracking-wide">ELAB ADMIN</span>
+              <span className="rounded bg-[var(--color-eco)] px-2 py-0.5 font-mono text-[11px] font-bold">
+                {role}
+              </span>
+            </div>
+
+            <div className="mt-4 rounded-[8px] bg-white/10 p-3 text-xs">
+              <p className="font-bold text-white">{session.name}</p>
+              <p className="truncate text-[#e6f0fa]">{session.email}</p>
+            </div>
+
+            <ul className="mt-6 space-y-2 text-sm text-[#e6f0fa]">
+              <li className="rounded-[6px] bg-[#165b9c] px-3 py-2 font-bold text-white">
+                Dashboard Overview
+              </li>
+              {canEditProducts && (
+                <li className="px-3 py-2">
+                  Products &amp; Aliases ({PRODUCTS.length})
+                </li>
+              )}
+              {canViewQuotes && (
+                <li className="px-3 py-2">Quote Ledger &amp; Webhooks</li>
+              )}
+              {isOverallAdmin && (
+                <li className="px-3 py-2">
+                  Team Invites ({team.length}) &amp; Audit
+                </li>
+              )}
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            data-hint="Sign out of Elab Admin console"
+            className="mt-8 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-white/30 bg-white/10 text-sm font-semibold text-white hover:bg-white/20"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Sign Out
+          </button>
+        </aside>
+
+        {/* Main Workspace */}
+        <div className="space-y-6 p-6 lg:col-span-9 lg:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-2xl font-extrabold text-[var(--color-text)]">
+              Catalog, Quotes &amp; User Operations
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--color-brand-navy)]">
+              <Shield className="h-4 w-4 text-[var(--color-eco)]" aria-hidden="true" />
+              {isOverallAdmin
+                ? "Overall Admin Â· Full Privileges"
+                : `Restricted Role Â· ${role}`}
+            </span>
+          </div>
+
+          {/* Quick-Action Bar (< 8-word instructions) */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <a
+                href="#product-editor"
+                data-hint="Create a new chemical product listing"
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[var(--color-primary)] px-3 text-xs font-bold text-white ${
+                  !canEditProducts ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add New Product
+              </a>
+              <p className="mt-2.5 text-xs text-[var(--color-muted)]">
+                Create a new chemical product listing.
+              </p>
+            </div>
+
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <button
+                type="button"
+                disabled={!canEditProducts}
+                onClick={() => logAction("OPENED_PDF_UPLOAD", "TDS / SDS Vault")}
+                data-hint="Attach safety or technical PDF file"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[var(--color-brand-navy)] px-3 text-xs font-bold text-white disabled:opacity-50"
+              >
+                <FileUp className="h-4 w-4" aria-hidden="true" />
+                Upload SDS / TDS
+              </button>
+              <p className="mt-2.5 text-xs text-[var(--color-muted)]">
+                Attach a safety PDF to any product.
+              </p>
+            </div>
+
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <a
+                href="#quote-ledger"
+                data-hint="Jump to recent customer quote requests"
+                className={`inline-flex min-h-[40px] items-center rounded-[6px] bg-[var(--color-brand-blue)] px-3 text-xs font-bold text-white ${
+                  !canViewQuotes ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
+                View New Quotes
+              </a>
+              <p className="mt-2.5 text-xs text-[var(--color-muted)]">
+                Reply to pending customer quote requests.
+              </p>
+            </div>
+
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <button
+                type="button"
+                disabled={!canToggleBlog}
+                onClick={handleToggleBlog}
+                data-hint="Show or hide Blog across site"
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-bold text-white disabled:opacity-50 ${
+                  flags.blogEnabled ? "bg-[var(--color-eco)]" : "bg-[var(--color-muted)]"
+                }`}
+              >
+                {flags.blogEnabled ? (
+                  <ToggleRight className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ToggleLeft className="h-4 w-4" aria-hidden="true" />
+                )}
+                Blog Menu: {flags.blogEnabled ? "ON" : "OFF"}
+              </button>
+              <p className="mt-2.5 text-xs text-[var(--color-muted)]">
+                Show or hide Blog across site.
+              </p>
+            </div>
+          </div>
+
+          {/* Analytics Widgets */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
+                Visitors This Week
+              </p>
+              <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-brand-navy)]">
+                1,482
+              </p>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                People who viewed your catalog this week.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
+                Quotes Sent (Month)
+              </p>
+              <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-eco)]">
+                57
+              </p>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                38 WhatsApp Â· 19 Email quote requests.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
+                Top Viewed Product
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-[var(--color-text)]">
+                Alkatex G
+              </p>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                Most popular product among visitors.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
+              <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
+                Top Search Term
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-[var(--color-brand-blue)]">
+                &ldquo;CIP alkaline&rdquo;
+              </p>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                What buyers typed to find Elab.
+              </p>
+            </div>
+          </div>
+
+          {/* USER MANAGEMENT (SUPER_ADMIN ONLY) + ACTIONS BY EACH USER WIDGET */}
+          <div className="grid gap-6 xl:grid-cols-12">
+            {/* Invite Staff via Email Link (Overall Admin Only) */}
+            {isOverallAdmin && (
+              <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-6 xl:col-span-5">
+                <div className="flex items-center gap-2">
+                  <MailPlus
+                    className="h-5 w-5 text-[var(--color-brand-blue)]"
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-base font-bold text-[var(--color-text)]">
+                    Invite Team Member (Email Link)
+                  </h2>
+                </div>
+                <p className="mt-1 text-xs text-[var(--color-muted)]">
+                  Only the single overall admin can invite editors or sales reps.
+                </p>
+
+                <form onSubmit={handleInviteUser} className="mt-4 space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                      Staff Email *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="editor@elabchemicals.com"
+                      className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--color-muted)]">
+                      Assign Limited Role
+                    </label>
+                    <select
+                      value={inviteRole}
+                      onChange={(e) =>
+                        setInviteRole(
+                          e.target.value as "CATALOG_EDITOR" | "SALES_REP"
+                        )
+                      }
+                      className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                    >
+                      <option value="CATALOG_EDITOR">
+                        CATALOG_EDITOR (Products &amp; PDFs only)
+                      </option>
+                      <option value="SALES_REP">
+                        SALES_REP (Quotes &amp; Replies only)
+                      </option>
+                    </select>
+                  </div>
+
+                  {inviteError && (
+                    <p className="rounded bg-red-50 p-2.5 text-xs font-semibold text-[var(--color-primary)]">
+                      {inviteError}
+                    </p>
+                  )}
+
+                  {inviteNotice && (
+                    <div className="rounded bg-emerald-50 p-3 text-xs text-[var(--color-eco)]">
+                      <p className="font-semibold">{inviteNotice}</p>
+                      {invitePreviewUrl && (
+                        <a
+                          href={invitePreviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1.5 block break-all font-mono underline"
+                        >
+                          {invitePreviewUrl}
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={inviting}
+                    data-hint="Send password setup link via email"
+                    className="flex min-h-[44px] w-full items-center justify-center rounded-[6px] bg-[var(--color-brand-navy)] text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    {inviting ? "Sending Invite..." : "Send Email Invite Link"}
+                  </button>
+                </form>
+
+                {/* Active & Pending Team List */}
+                <div className="mt-5 border-t border-[var(--color-surface-alt)] pt-4">
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-muted)] uppercase">
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    Authorized Users ({team.length})
+                  </p>
+                  <ul className="mt-2 space-y-1.5 text-xs">
+                    {team.map((member) => (
+                      <li
+                        key={`${member.email}-${member.status}`}
+                        className="flex items-center justify-between rounded bg-[var(--color-surface)] px-2.5 py-1.5"
+                      >
+                        <span className="truncate font-semibold text-[var(--color-text)]">
+                          {member.email}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-[var(--color-brand-blue)]">
+                          {member.role} Â· {member.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Actions Carried Out by Each User Widget */}
+            <div
+              className={`rounded-[12px] border border-[var(--color-border)] bg-white p-6 ${
+                isOverallAdmin ? "xl:col-span-7" : "xl:col-span-12"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Activity
+                    className="h-5 w-5 text-[var(--color-eco)]"
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-base font-bold text-[var(--color-text)]">
+                    Actions Carried Out by Each User
+                  </h2>
+                </div>
+                <span className="font-mono text-xs text-[var(--color-muted)]">
+                  {activities.length} logged events
+                </span>
+              </div>
+
+              {/* Per-User Action Count Filter Chips */}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedActorFilter("ALL")}
+                  data-hint="Show actions from all users"
+                  className={`min-h-[36px] rounded-[6px] border px-3 text-xs font-semibold ${
+                    selectedActorFilter === "ALL"
+                      ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] text-[var(--color-brand-navy)]"
+                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]"
+                  }`}
+                >
+                  All Users ({activities.length})
+                </button>
+                {actionCountsByUser.map((u) => {
+                  const active = selectedActorFilter === u.email;
+                  return (
+                    <button
+                      key={u.email}
+                      type="button"
+                      onClick={() => setSelectedActorFilter(u.email)}
+                      data-hint={`Filter actions by ${u.name}`}
+                      className={`min-h-[36px] rounded-[6px] border px-3 text-xs font-semibold ${
+                        active
+                          ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] text-[var(--color-brand-navy)]"
+                          : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]"
+                      }`}
+                    >
+                      {u.email} ({u.count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Activity Timeline */}
+              <div className="mt-4 max-h-72 overflow-y-auto divide-y divide-[var(--color-surface-alt)]">
+                {filteredActivities.map((act) => (
+                  <div
+                    key={act.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                  >
+                    <div>
+                      <span className="font-semibold text-[var(--color-text)]">
+                        {act.actorName}
+                      </span>{" "}
+                      <span className="rounded bg-[var(--color-surface-alt)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--color-brand-navy)]">
+                        {act.actorRole}
+                      </span>{" "}
+                      <span className="font-mono text-xs font-bold text-[var(--color-brand-blue)]">
+                        {act.action}
+                      </span>{" "}
+                      <span className="text-xs text-[var(--color-muted)]">
+                        â†’ {act.target}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-[var(--color-muted)]">
+                      {act.timestamp}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Guided Product CRUD + Ledger Split */}
+          <div className="grid gap-6 xl:grid-cols-12">
+            <form
+              id="product-editor"
+              onSubmit={handleSaveProduct}
+              className="space-y-4 rounded-[12px] border border-[var(--color-border)] bg-white p-6 xl:col-span-6"
+            >
+              <h2 className="text-base font-bold text-[var(--color-text)]">
+                Guided Product Editor
+              </h2>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text)]">
+                  Product Name{" "}
+                  <span className="font-normal text-[var(--color-muted)]">
+                    â€” Enter the exact name on the container label.
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEditProducts}
+                  value={productName}
+                  onChange={(e) => setProductName(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm disabled:bg-[var(--color-surface)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text)]">
+                  Category{" "}
+                  <span className="font-normal text-[var(--color-muted)]">
+                    â€” Pick the main hygiene or industry group.
+                  </span>
+                </label>
+                <select
+                  disabled={!canEditProducts}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                >
+                  {CATEGORY_VALUES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text)]">
+                  Short Summary{" "}
+                  <span className="font-normal text-[var(--color-muted)]">
+                    â€” Describe what this product cleans in one sentence.
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEditProducts}
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+                />
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-[var(--color-text)]">
+                  Available Pack Sizes{" "}
+                  <span className="font-normal text-[var(--color-muted)]">
+                    â€” Tick every container size currently sold.
+                  </span>
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {PACK_SIZE_VALUES.slice(0, 6).map((p) => (
+                    <span
+                      key={p}
+                      className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 font-mono text-xs"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {savedNotice && (
+                <div className="flex items-center gap-2 rounded-[6px] bg-emerald-50 p-3 text-xs font-semibold text-[var(--color-eco)]">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  {savedNotice}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!canEditProducts}
+                data-hint="Save changes and refresh product page"
+                className="flex min-h-[44px] w-full items-center justify-center rounded-[6px] bg-[var(--color-primary)] text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Save Product Listing
+              </button>
+              {!canEditProducts && (
+                <p className="text-xs text-[var(--color-primary)]">
+                  Your current role ({role}) does not have permission to edit products.
+                </p>
+              )}
+            </form>
+
+            {/* Quote & Webhook Ledger */}
+            <div
+              id="quote-ledger"
+              className="rounded-[12px] border border-[var(--color-border)] bg-white p-6 xl:col-span-6"
+            >
+              <h2 className="text-base font-bold text-[var(--color-text)]">
+                Append-Only Quote &amp; Email Webhook Ledger
+              </h2>
+              {!canViewQuotes ? (
+                <p className="mt-4 rounded-[6px] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-muted)]">
+                  Your role ({role}) does not have access to customer quote requests.
+                </p>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[440px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs font-bold text-[var(--color-brand-navy)] uppercase">
+                        <th className="px-3 py-2.5">Seq</th>
+                        <th className="px-3 py-2.5">Facility</th>
+                        <th className="px-3 py-2.5">Channel</th>
+                        <th className="px-3 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-surface-alt)]">
+                      {MOCK_LEDGER_ROWS.map((row) => (
+                        <tr key={row.seq}>
+                          <td className="px-3 py-3 font-mono text-xs font-bold text-[var(--color-brand-navy)]">
+                            {row.seq}
+                          </td>
+                          <td className="px-3 py-3 font-semibold">{row.facility}</td>
+                          <td className="px-3 py-3 text-[var(--color-muted)]">
+                            {row.channel}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`rounded px-2 py-0.5 text-xs font-bold ${
+                                row.bounce
+                                  ? "bg-red-100 text-[var(--color-primary)]"
+                                  : "bg-[var(--color-nav-active-bg)] text-[var(--color-eco)]"
+                              }`}
+                            >
+                              {row.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+===== END: src/components/admin/AdminDashboardClient.tsx =====
+
+===== START: src/app/admin/page.tsx =====
+import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
+import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
+import {
+  getAdminSession,
+  listTeamMembers,
+  listUserActivities,
+} from "@/features/admin/auth-store";
+
+async function AdminGate() {
+  const session = await getAdminSession();
+  if (!session) {
+    return <AdminLoginForm />;
+  }
+
+  const cookieStore = await cookies();
+  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
+
+  return (
+    <AdminDashboardClient
+      session={session}
+      initialBlogEnabled={blogEnabled}
+      initialActivities={listUserActivities()}
+      initialTeam={listTeamMembers()}
+    />
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-[1440px] px-6 py-12 text-sm text-[var(--color-muted)]">
+          Checking admin authorization...
+        </div>
+      }
+    >
+      <AdminGate />
+    </Suspense>
+  );
+}
+===== END: src/app/admin/page.tsx =====
+
+===== START: src/app/admin/accept-invite/page.tsx =====
+import { Suspense } from "react";
+import { AcceptInviteClient } from "@/components/admin/AcceptInviteClient";
+
+export default function AcceptInvitePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-6 py-16 text-sm text-[var(--color-muted)]">
+          Loading invite setup...
+        </div>
+      }
+    >
+      <AcceptInviteClient />
+    </Suspense>
+  );
+}
+===== END: src/app/admin/accept-invite/page.tsx =====
+
+===== START: src/app/api/admin/accept-invite/route.ts =====
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { acceptInviteToken } from "@/features/admin/auth-store";
+
+const AcceptSchema = z.object({
+  token: z.string().min(16),
+  fullName: z.string().trim().min(2, "Enter your full name."),
+  bio: z.string().trim().max(300).default(""),
+  password: z.string().min(10, "Password must be at least 10 characters."),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body: unknown = await request.json();
+    const parsed = AcceptSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." },
+        { status: 400 }
+      );
+    }
+
+    const user = acceptInviteToken({
+      rawToken: parsed.data.token,
+      fullName: parsed.data.fullName,
+      bio: parsed.data.bio,
+      password: parsed.data.password,
+    });
+
+    return NextResponse.json({ ok: true, email: user.email });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Invalid invite link." },
+      { status: 400 }
+    );
+  }
+}
+===== END: src/app/api/admin/accept-invite/route.ts =====
+

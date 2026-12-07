@@ -1,9 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { Footer } from "@/components/layout/Footer";
-import { Header } from "@/components/layout/Header";
-import { QuoteBasketDrawer } from "@/components/rfq/QuoteBasketDrawer";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { QuoteBasketProvider } from "@/features/rfq/QuoteBasketContext";
 import "./globals.css";
 
@@ -21,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://elabchemicals.com"
   ),
-  title: "Elab Chemicals Ltd | Industrial Hygiene & Water Treatment (2026)",
+  title: "Elab Chemicals Ltd | Industrial Hygiene & Water Treatment",
   description:
     "Effective, economical & environmentally friendly CIP/SIP sanitizers, personal hygiene, conveyor lubricants, and process water treatment solutions in Kenya.",
   icons: {
@@ -43,16 +41,9 @@ export default function RootLayout({
     >
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <QuoteBasketProvider>
-          <Suspense
-            fallback={
-              <div className="h-[72px] border-b border-[var(--color-border)] bg-[var(--color-bg)]" />
-            }
-          >
-            <Header blogEnabled={true} />
+          <Suspense fallback={<main className="flex-1">{children}</main>}>
+            <SiteChrome>{children}</SiteChrome>
           </Suspense>
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <QuoteBasketDrawer />
         </QuoteBasketProvider>
       </body>
     </html>

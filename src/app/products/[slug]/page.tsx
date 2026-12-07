@@ -2,10 +2,19 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FileText, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  FileText,
+  ShieldCheck,
+} from "lucide-react";
 import { FactSheetActions } from "@/components/catalog/FactSheetActions";
 import { FactSheetQuoteBox } from "@/components/catalog/FactSheetQuoteBox";
-import { PRODUCTS, getProductBySlug } from "@/features/catalog/products-data";
+import { listAdminProducts, listAllArticles } from "@/features/admin/auth-store";
+import { getRelatedArticlesForProduct } from "@/features/admin/editorial";
+import { PRODUCTS } from "@/features/catalog/products-data";
 
 export function generateStaticParams() {
   return PRODUCTS.map((product) => ({ slug: product.slug }));
@@ -17,7 +26,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = listAdminProducts().find((p) => p.slug === slug);
   if (!product) {
     return { title: "Product Not Found | Elab Chemicals Ltd" };
   }
@@ -48,11 +57,17 @@ async function ProductFactSheetContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = listAdminProducts().find((p) => p.slug === slug);
 
   if (!product) {
     notFound();
   }
+
+  const relatedArticles = getRelatedArticlesForProduct(
+    product,
+    listAllArticles(),
+    3
+  );
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -78,12 +93,13 @@ async function ProductFactSheetContent({
       <div className="border-b border-[var(--color-border)] bg-white">
         <div className="mx-auto max-w-[1440px] px-6 py-4 lg:px-8">
           <nav aria-label="Breadcrumb" className="text-xs text-[var(--color-muted)]">
-            <Link href="/" className="hover:underline">
+            <Link href="/" data-hint="Return to Elab homepage" className="hover:underline">
               Home
             </Link>{" "}
             /{" "}
             <Link
               href={`/products?category=${product.categoryId}`}
+              data-hint="View products in this category"
               className="hover:underline"
             >
               {product.categoryLabel}
@@ -98,30 +114,35 @@ async function ProductFactSheetContent({
             <div className="no-print flex flex-wrap gap-2 text-sm font-semibold">
               <a
                 href="#overview"
+                data-hint="Jump to product overview"
                 className="rounded-[6px] bg-[var(--color-nav-active-bg)] px-3 py-1.5 text-[var(--color-nav-active-ink)]"
               >
                 #overview
               </a>
               <a
                 href="#applications"
+                data-hint="Jump to applications and dosing"
                 className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
               >
                 #applications
               </a>
               <a
                 href="#compatibility"
+                data-hint="Jump to surface compatibility"
                 className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
               >
                 #compatibility
               </a>
               <a
                 href="#pack-sizes"
+                data-hint="Jump to pack sizes and quote"
                 className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
               >
                 #pack-sizes
               </a>
               <a
                 href="#safety"
+                data-hint="Jump to safety and SDS"
                 className="px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
               >
                 #safety
@@ -186,7 +207,6 @@ async function ProductFactSheetContent({
               ))}
             </ul>
 
-            {/* Physical Specifications (Rendered when verified TDS values exist) */}
             {product.productSpecs && (
               <div className="mt-6">
                 <h2 className="text-base font-bold text-[var(--color-text)]">
@@ -345,7 +365,7 @@ async function ProductFactSheetContent({
             )}
           </section>
 
-          {/* First Aid (Rendered when verified TDS First Aid exists) */}
+          {/* First Aid */}
           {product.firstAid && (
             <section className="rounded-[12px] border border-[var(--color-border)] bg-white p-6">
               <h2 className="text-base font-bold text-[var(--color-text)]">
@@ -373,7 +393,6 @@ async function ProductFactSheetContent({
         <aside className="space-y-6 lg:col-span-4">
           <FactSheetQuoteBox product={product} />
 
-          {/* Safety & SDS Card */}
           <div
             id="safety"
             className="rounded-[12px] border border-[var(--color-amber)] bg-[#fef3c7] p-5"
@@ -410,6 +429,67 @@ async function ProductFactSheetContent({
           </div>
         </aside>
       </div>
+
+      {/* Bottom Section: Technical Guides & Related Articles */}
+      {relatedArticles.length > 0 && (
+        <section className="mx-auto mt-12 max-w-[1440px] px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <BookOpen
+                className="h-5 w-5 text-[var(--color-brand-blue)]"
+                aria-hidden="true"
+              />
+              <h2 className="text-xl font-extrabold text-[var(--color-text)]">
+                Technical Guides &amp; Related Articles
+              </h2>
+            </div>
+            <Link
+              href="/blog"
+              data-hint="Browse all technical hygiene guides"
+              className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-bold text-[var(--color-brand-blue)] hover:underline"
+            >
+              All Technical Guides
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-5 md:grid-cols-3">
+            {relatedArticles.map((article) => (
+              <article
+                key={article.id}
+                className="flex flex-col justify-between rounded-[12px] border border-[var(--color-border)] bg-white p-5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[var(--color-brand-blue)] uppercase">
+                      {article.categorySlug.replace(/-/g, " ")}
+                    </span>
+                    {article.isFeatured && (
+                      <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--color-eco)]">
+                        FEATURED
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 text-base font-bold text-[var(--color-text)]">
+                    {article.title}
+                  </h3>
+                  <p className="mt-2 line-clamp-3 text-sm text-[var(--color-muted)]">
+                    {article.excerpt}
+                  </p>
+                </div>
+                <Link
+                  href={`/news/${article.slug}`}
+                  data-hint="Read related technical hygiene guide"
+                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-bold text-[var(--color-primary)] hover:underline"
+                >
+                  Read Guide
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

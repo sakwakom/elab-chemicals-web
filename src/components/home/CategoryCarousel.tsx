@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { CATEGORY_CARDS } from "./home-data";
+import { CurrentYear } from "@/components/ui/CurrentYear";
 
 const TONE_CLASSES = {
   blue: "bg-[#e6f0fa] text-[#165b9c]",
@@ -27,7 +28,7 @@ export function CategoryCarousel() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold tracking-wider text-[var(--color-brand-blue)] uppercase">
-              2026 PRODUCT RANGE
+              <CurrentYear /> PRODUCT RANGE
             </p>
             <h2 className="mt-1 text-2xl font-bold text-[var(--color-text)]">
               Products &amp; Services

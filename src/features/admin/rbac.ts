@@ -1,42 +1,80 @@
-export type AdminRole = "SUPER_ADMIN" | "CATALOG_EDITOR" | "SALES_REP" | "VIEWER";
+export type AdminRole = "super_admin" | "staff";
 
-export type Permission =
-  | "product:write"
-  | "sds:upload"
-  | "quote:read"
-  | "quote:reply"
-  | "blog:toggle"
-  | "ledger:read";
+export type WriterPublishMode = "requires_approval" | "direct_publish";
+export type SalesQuoteScope = "all" | "assigned_only";
+export type ArticleStatus = "draft" | "pending_approval" | "published";
 
-export interface FeatureFlags {
-  blogEnabled: boolean;
-  analyticsWidgetEnabled: boolean;
-  whatsappQuoteEnabled: boolean;
-  emailQuoteEnabled: boolean;
+export interface StaffPermissions {
+  canEditCatalog: boolean;
+  canHandleQuotes: boolean;
+  salesQuoteScope: SalesQuoteScope;
+  isArticleWriter: boolean;
+  writerPublishMode: WriterPublishMode;
 }
 
-const ROLE_PERMISSIONS: Record<AdminRole, Permission[]> = {
-  SUPER_ADMIN: [
-    "product:write",
-    "sds:upload",
-    "quote:read",
-    "quote:reply",
-    "blog:toggle",
-    "ledger:read",
-  ],
-  CATALOG_EDITOR: ["product:write", "sds:upload"],
-  SALES_REP: ["quote:read", "quote:reply"],
-  VIEWER: ["quote:read"],
+export const DEFAULT_STAFF_PERMISSIONS: StaffPermissions = {
+  canEditCatalog: false,
+  canHandleQuotes: false,
+  salesQuoteScope: "assigned_only",
+  isArticleWriter: false,
+  writerPublishMode: "requires_approval",
 };
 
-export function canAccessFeature(params: {
+export const SUPER_ADMIN_PERMISSIONS: StaffPermissions = {
+  canEditCatalog: true,
+  canHandleQuotes: true,
+  salesQuoteScope: "all",
+  isArticleWriter: true,
+  writerPublishMode: "direct_publish",
+};
+
+export interface RbacActor {
   role: AdminRole;
-  permission: Permission;
-  feature?: keyof FeatureFlags;
-  flags: FeatureFlags;
-}): boolean {
-  const hasRolePerm = ROLE_PERMISSIONS[params.role].includes(params.permission);
-  if (!hasRolePerm) return false;
-  if (params.feature && !params.flags[params.feature]) return false;
+  status?: "ACTIVE" | "ARCHIVED";
+  permissions: StaffPermissions;
+}
+
+export type AdminCapability =
+  | "catalog:write"
+  | "quotes:view"
+  | "quotes:handle"
+  | "articles:write"
+  | "articles:publish"
+  | "articles:feature"
+  | "site:manage"
+  | "users:manage";
+
+export function hasCapability(actor: RbacActor, cap: AdminCapability): boolean {
+  if (actor.status === "ARCHIVED") return false;
+  if (actor.role === "super_admin") return true;
+
+  switch (cap) {
+    case "catalog:write":
+      return actor.permissions.canEditCatalog;
+    case "quotes:view":
+    case "quotes:handle":
+      return actor.permissions.canHandleQuotes;
+    case "articles:write":
+      return actor.permissions.isArticleWriter;
+    case "articles:publish":
+      return (
+        actor.permissions.isArticleWriter &&
+        actor.permissions.writerPublishMode === "direct_publish"
+      );
+    case "articles:feature":
+    case "site:manage":
+    case "users:manage":
+      return false;
+  }
+}
+
+export function canTransitionArticleStatus(
+  actor: RbacActor,
+  targetStatus: ArticleStatus
+): boolean {
+  if (!hasCapability(actor, "articles:write")) return false;
+  if (targetStatus === "published") {
+    return hasCapability(actor, "articles:publish");
+  }
   return true;
 }

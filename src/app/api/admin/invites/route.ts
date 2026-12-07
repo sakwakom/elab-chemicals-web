@@ -5,17 +5,26 @@ import {
   getAdminSession,
   recordUserActivity,
 } from "@/features/admin/auth-store";
+import { DEFAULT_STAFF_PERMISSIONS } from "@/features/admin/rbac";
+
+const PermissionsSchema = z.object({
+  canEditCatalog: z.boolean(),
+  canHandleQuotes: z.boolean(),
+  salesQuoteScope: z.enum(["all", "assigned_only"]),
+  isArticleWriter: z.boolean(),
+  writerPublishMode: z.enum(["requires_approval", "direct_publish"]),
+});
 
 const InviteSchema = z.object({
   email: z.string().trim().email("Enter a valid staff email address."),
-  role: z.enum(["CATALOG_EDITOR", "SALES_REP"]),
+  permissions: PermissionsSchema.default(DEFAULT_STAFF_PERMISSIONS),
 });
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || session.role !== "super_admin") {
     return NextResponse.json(
-      { ok: false, error: "Only the overall admin can invite new users." },
+      { ok: false, error: "Only the overall super admin can invite staff." },
       { status: 403 }
     );
   }
@@ -32,14 +41,13 @@ export async function POST(request: Request) {
 
     const { rawToken, invite } = createInvite({
       email: parsed.data.email,
-      role: parsed.data.role,
+      permissions: parsed.data.permissions,
       invitedBy: session.email,
     });
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     const inviteUrl = `${baseUrl}/admin/accept-invite?token=${rawToken}`;
 
-    // Send email via Resend when RESEND_API_KEY is configured
     let emailSent = false;
     if (process.env.RESEND_API_KEY) {
       const emailRes = await fetch("https://api.resend.com/emails", {
@@ -51,8 +59,8 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           from: process.env.RESEND_FROM_EMAIL ?? "admin@elabchemicals.com",
           to: [invite.email],
-          subject: "You have been invited to Elab Chemicals Admin",
-          html: `<p>You were invited as <strong>${invite.role}</strong>.</p><p><a href="${inviteUrl}">Accept Invite &amp; Set Password</a> (expires in 24 hours).</p>`,
+          subject: "Elab Chemicals Staff Invitation",
+          html: `<p>You have been invited as a Staff member on Elab Chemicals Admin.</p><p><a href="${inviteUrl}">Accept Invite, Set Bio &amp; Password</a> (expires in 24h).</p>`,
         }),
       });
       emailSent = emailRes.ok;
@@ -61,9 +69,9 @@ export async function POST(request: Request) {
     recordUserActivity({
       actorEmail: session.email,
       actorName: session.name,
-      actorRole: session.role,
-      action: "INVITED_USER",
-      target: `${invite.email} (${invite.role})`,
+      actorRole: "super_admin",
+      action: "INVITED_STAFF",
+      target: invite.email,
     });
 
     return NextResponse.json({
@@ -72,7 +80,7 @@ export async function POST(request: Request) {
       inviteUrl: process.env.NODE_ENV !== "production" ? inviteUrl : undefined,
       message: emailSent
         ? `Invite link emailed to ${invite.email}.`
-        : `Invite created for ${invite.email}. Share the one-time setup link below (Resend key not set in dev).`,
+        : `Invite created for ${invite.email}. Share the one-time setup link below.`,
     });
   } catch (err) {
     return NextResponse.json(

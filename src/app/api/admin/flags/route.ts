@@ -9,7 +9,7 @@ const FlagSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || session.role !== "super_admin") {
     return NextResponse.json(
       { ok: false, error: "Forbidden: overall admin only." },
       { status: 403 }

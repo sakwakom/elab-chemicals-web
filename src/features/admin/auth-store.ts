@@ -6,14 +6,29 @@ import {
   timingSafeEqual,
 } from "crypto";
 import { cookies } from "next/headers";
-import type { AdminRole } from "./rbac";
+import { PRODUCTS as SEED_PRODUCTS } from "@/features/catalog/products-data";
+import type { ProductFactSheet } from "@/features/catalog/schema";
+import { UNIFIED_CATEGORIES, type UnifiedCategory } from "@/features/catalog/taxonomy";
+import type { QuoteLineItem } from "@/features/rfq/schema";
+import {
+  applyIdempotentSocialPublish,
+  type ArticleViewRecord,
+  type EditorialArticle,
+} from "./editorial";
+import {
+  SUPER_ADMIN_PERMISSIONS,
+  type AdminRole,
+  type StaffPermissions,
+} from "./rbac";
 
 export const SESSION_COOKIE = "elab_admin_session";
 
 export interface AdminSession {
   email: string;
   name: string;
+  bio: string;
   role: AdminRole;
+  permissions: StaffPermissions;
   exp: number;
 }
 
@@ -21,15 +36,18 @@ export interface StoredAdminUser {
   id: string;
   email: string;
   name: string;
-  role: Exclude<AdminRole, "VIEWER">;
+  bio: string;
+  role: AdminRole;
+  permissions: StaffPermissions;
   passwordHash: string;
+  status: "ACTIVE" | "ARCHIVED";
   createdAt: string;
 }
 
 export interface StoredInvite {
   id: string;
   email: string;
-  role: "CATALOG_EDITOR" | "SALES_REP";
+  permissions: StaffPermissions;
   tokenHash: string;
   invitedBy: string;
   expiresAt: number;
@@ -44,6 +62,55 @@ export interface UserActivityEntry {
   action: string;
   target: string;
   timestamp: string;
+}
+
+export interface StoredQuote {
+  rfqRef: string;
+  companyName: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  region?: string;
+  channel: "whatsapp" | "email";
+  requestCallback: boolean;
+  items: QuoteLineItem[];
+  status: "pending" | "handled";
+  handledByEmail: string | null;
+  handledByName: string | null;
+  handledAt: string | null;
+  notes: string;
+  createdAt: string;
+}
+
+export interface BranchLocation {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+}
+
+export interface MegaMenuSpotlightRule {
+  categorySlug: string;
+  type: "product" | "article";
+  targetSlug: string;
+}
+
+export interface SiteConfig {
+  heroHeadline: string;
+  heroSubheadline: string;
+  aboutStory: string;
+  primaryPhone: string;
+  primaryEmail: string;
+  whatsappNumber: string;
+  branches: BranchLocation[];
+  categories: UnifiedCategory[];
+  menuSpotlights: MegaMenuSpotlightRule[];
+}
+
+export function getServerNowMs(): number {
+  return Date.now();
 }
 
 export function getRootAdminEmail(): string {
@@ -66,35 +133,223 @@ function getSessionSecret(): string {
   return secret ?? "dev-only-elab-session-secret-change-me";
 }
 
-// Dev-safe singleton store (backed by PostgreSQL tables in db/schema.sql for production)
+const SEED_ARTICLES: EditorialArticle[] = [
+  {
+    id: "art-1",
+    title: "Optimizing Dairy CIP Cycles to Cut Water & Energy Costs by 22%",
+    slug: "optimizing-dairy-cip-cycles",
+    excerpt:
+      "How automated conductivity dosing and Alkatex G titration checks cut thermal rinse loss in East African milk plants.",
+    heroImageUrl: "/images/elab-logo.jpg",
+    categorySlug: "cip-sip-sanitizers",
+    tags: ["dairy", "cost-optimization", "stainless-steel"],
+    relatedProductSlugs: ["alkatex-g", "supacid-pn", "paraxyl-ls"],
+    blocks: [
+      {
+        id: "b1",
+        type: "richtext",
+        heading: "Why Conductivity Control Matters in Dairy CIP",
+        body: "Most milk processing plants lose significant caustic detergent and heated water during uncalibrated rinse transitions. Validating Alkatex G conductivity cutoffs keeps caustic recovery sharp and protects stainless steel 304/316 circuits.",
+      },
+      { id: "b2", type: "product", productSlug: "alkatex-g" },
+      {
+        id: "b3",
+        type: "whatsapp",
+        ctaLabel: "Request a Free Dairy CIP Titration Audit",
+        prefilledMessage:
+          "Hello Elab Technical Team, we would like to book a dairy CIP audit.",
+        phoneNumber: "254705789408",
+      },
+    ],
+    status: "published",
+    isFeatured: true,
+    featuredForMenu: false,
+    authorEmail: getRootAdminEmail(),
+    authorName: "Overall Admin",
+    approvedByEmail: getRootAdminEmail(),
+    publishedAt: "2026-12-01T08:00:00.000Z",
+    socialPublishedAt: "2026-12-01T08:00:00.000Z",
+    viewCountTotal: 184,
+  },
+  {
+    id: "art-2",
+    title: "Safe Quat vs. Peracetic Acid Terminal Sanitization",
+    slug: "quat-vs-paa-sanitization",
+    excerpt:
+      "Comparing cold-rinse PAA decomposition with surface-active quaternary ammonium sanitizers in beverage and food plants.",
+    heroImageUrl: "/images/elab-logo.jpg",
+    categorySlug: "cip-sip-sanitizers",
+    tags: ["brewery", "food-safety", "biofilm"],
+    relatedProductSlugs: ["paraxyl-ls"],
+    blocks: [
+      {
+        id: "b4",
+        type: "richtext",
+        heading: "Choosing Between PAA and Quat",
+        body: "Closed beverage and aseptic circuits favor Paraxyl LS because peracetic acid decomposes cleanly into water, oxygen, and acetic acid without foam.",
+      },
+      { id: "b5", type: "product", productSlug: "paraxyl-ls" },
+    ],
+    status: "published",
+    isFeatured: false,
+    featuredForMenu: false,
+    authorEmail: getRootAdminEmail(),
+    authorName: "Overall Admin",
+    approvedByEmail: getRootAdminEmail(),
+    publishedAt: "2026-11-18T08:00:00.000Z",
+    socialPublishedAt: "2026-11-18T08:00:00.000Z",
+    viewCountTotal: 142,
+  },
+  {
+    id: "art-3",
+    title: "Preventing Boiler Scale & Oxygen Pitting in Steam Plants",
+    slug: "preventing-boiler-scale",
+    excerpt:
+      "Protecting feedwater tanks, boiler tubes, and condensate lines with tailored Boilerguard and Steamguard dosing.",
+    heroImageUrl: "/images/elab-logo.jpg",
+    categorySlug: "process-water-treatment",
+    tags: ["water-treatment", "scale-removal", "cost-optimization"],
+    relatedProductSlugs: ["boilerguard-bg-63", "steamguard-301"],
+    blocks: [
+      {
+        id: "b6",
+        type: "richtext",
+        heading: "Feedwater Hardness & Oxygen Control",
+        body: "Even a 1mm calcium carbonate scale layer increases boiler fuel consumption noticeably. Regular feedwater testing paired with Boilerguard BG 63 keeps heat transfer surfaces clean.",
+      },
+      { id: "b7", type: "product", productSlug: "boilerguard-bg-63" },
+    ],
+    status: "published",
+    isFeatured: false,
+    featuredForMenu: false,
+    authorEmail: getRootAdminEmail(),
+    authorName: "Overall Admin",
+    approvedByEmail: getRootAdminEmail(),
+    publishedAt: "2026-10-25T08:00:00.000Z",
+    socialPublishedAt: "2026-10-25T08:00:00.000Z",
+    viewCountTotal: 119,
+  },
+];
+
 const globalStore = globalThis as unknown as {
-  __elabUsers?: StoredAdminUser[];
-  __elabInvites?: StoredInvite[];
-  __elabActivity?: UserActivityEntry[];
+  __elabUsers2?: StoredAdminUser[];
+  __elabInvites2?: StoredInvite[];
+  __elabActivity2?: UserActivityEntry[];
+  __elabQuotes2?: StoredQuote[];
+  __elabProducts2?: ProductFactSheet[];
+  __elabArticles2?: EditorialArticle[];
+  __elabViews2?: ArticleViewRecord[];
+  __elabSiteConfig2?: SiteConfig;
+  __elabRootProfile2?: { name: string; bio: string; passwordOverride?: string };
 };
 
-const usersStore = (globalStore.__elabUsers ??= []);
-const invitesStore = (globalStore.__elabInvites ??= []);
-const activityStore = (globalStore.__elabActivity ??= [
+const rootProfile = (globalStore.__elabRootProfile2 ??= {
+  name: "Overall Admin",
+  bio: "Head Office Technical & Platform Administrator — Thika.",
+});
+
+const usersStore = (globalStore.__elabUsers2 ??= []);
+const invitesStore = (globalStore.__elabInvites2 ??= []);
+const activityStore = (globalStore.__elabActivity2 ??= [
   {
     id: "act-1",
     actorEmail: getRootAdminEmail(),
     actorName: "Overall Admin",
-    actorRole: "SUPER_ADMIN",
+    actorRole: "super_admin",
     action: "VERIFIED_CATALOG",
-    target: "Alkatex G (72003) & Adox 19",
+    target: "Alkatex G (72003) & Adox 19 (72013)",
     timestamp: "09:15 EAT",
   },
+]);
+
+const quotesStore = (globalStore.__elabQuotes2 ??= [
   {
-    id: "act-2",
-    actorEmail: getRootAdminEmail(),
-    actorName: "Overall Admin",
-    actorRole: "SUPER_ADMIN",
-    action: "REVIEWED_QUOTES",
-    target: "Savannah Dairy (#RFQ-1042)",
-    timestamp: "11:40 EAT",
+    rfqRef: "RFQ-1042",
+    companyName: "Savannah Dairy Processors Ltd",
+    contactName: "Daniel Kamau",
+    phone: "+254 712 345 678",
+    email: "procurement@savannahdairy.co.ke",
+    region: "Thika",
+    channel: "whatsapp",
+    requestCallback: false,
+    items: [
+      {
+        slug: "alkatex-g",
+        code: "72003",
+        canonicalName: "Alkatex G",
+        packSize: "20Ltrs",
+        quantity: 4,
+      },
+    ],
+    status: "pending",
+    handledByEmail: null,
+    handledByName: null,
+    handledAt: null,
+    notes: "",
+    createdAt: "2026-12-05 09:30 EAT",
+  },
+  {
+    rfqRef: "RFQ-1041",
+    companyName: "Rift Valley Bottlers",
+    contactName: "Mary Wanjiku",
+    phone: "+254 722 110 400",
+    email: "ops@rvbottlers.co.ke",
+    region: "Nakuru",
+    channel: "email",
+    requestCallback: true,
+    items: [
+      {
+        slug: "lubrasol-sp",
+        code: "72005",
+        canonicalName: "Lubrasol SP",
+        packSize: "200Ltrs",
+        quantity: 2,
+      },
+    ],
+    status: "handled",
+    handledByEmail: getRootAdminEmail(),
+    handledByName: "Overall Admin",
+    handledAt: "2026-12-04 16:10 EAT",
+    notes: "Sent pro-forma invoice and Lubrasol SP TDS PDF.",
+    createdAt: "2026-12-04 14:20 EAT",
   },
 ]);
+
+const productsStore = (globalStore.__elabProducts2 ??= [...SEED_PRODUCTS]);
+const articlesStore = (globalStore.__elabArticles2 ??= [...SEED_ARTICLES]);
+const viewsStore = (globalStore.__elabViews2 ??= [
+  { articleId: "art-1", sessionHash: "seed-1", viewedAtMs: Date.UTC(2026, 11, 4) },
+  { articleId: "art-1", sessionHash: "seed-2", viewedAtMs: Date.UTC(2026, 11, 3) },
+  { articleId: "art-2", sessionHash: "seed-3", viewedAtMs: Date.UTC(2026, 11, 2) },
+  { articleId: "art-3", sessionHash: "seed-4", viewedAtMs: Date.UTC(2026, 11, 1) },
+]);
+
+const siteConfigStore = (globalStore.__elabSiteConfig2 ??= {
+  heroHeadline:
+    "Effective, Economical & Environmentally Friendly Hygiene Solutions",
+  heroSubheadline:
+    "Tailor-made industrial chemicals, CIP/SIP sanitation, and on-site technical programs engineered for food & beverage, hospitality, and healthcare.",
+  aboutStory:
+    "Founded in 1995 and headquartered in Thika, Elab Chemicals Ltd formulates high-performance sanitation and water treatment systems across East Africa.",
+  primaryPhone: "+254 (0) 705 789 408",
+  primaryEmail: "info@elabchemicals.com",
+  whatsappNumber: "254705789408",
+  branches: [
+    {
+      id: "thika-hq",
+      name: "Thika Head Office & Lab",
+      address: "Kenyatta Avenue, Munene Area, P.O. Box 1068 - 01000",
+      city: "Thika, Kenya",
+      phone: "+254 (0) 705 789 408",
+      email: "info@elabchemicals.com",
+    },
+  ],
+  categories: [...UNIFIED_CATEGORIES],
+  menuSpotlights: [
+    { categorySlug: "cip-sip-sanitizers", type: "product", targetSlug: "alkatex-g" },
+    { categorySlug: "foam-cleaning-cop", type: "product", targetSlug: "adox-19" },
+  ],
+});
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -144,7 +399,26 @@ export function verifySessionToken(token: string | undefined): AdminSession | nu
 export async function getAdminSession(): Promise<AdminSession | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE)?.value;
-  return verifySessionToken(raw);
+  const parsed = verifySessionToken(raw);
+  if (!parsed) return null;
+
+  if (parsed.role === "staff") {
+    const staffUser = usersStore.find((u) => u.email === parsed.email);
+    if (!staffUser || staffUser.status === "ARCHIVED") return null;
+    return {
+      ...parsed,
+      name: staffUser.name,
+      bio: staffUser.bio,
+      permissions: staffUser.permissions,
+    };
+  }
+
+  return {
+    ...parsed,
+    name: rootProfile.name,
+    bio: rootProfile.bio,
+    permissions: SUPER_ADMIN_PERMISSIONS,
+  };
 }
 
 export function authenticateUser(
@@ -153,38 +427,41 @@ export function authenticateUser(
 ): AdminSession | null {
   const email = emailInput.trim().toLowerCase();
   const rootEmail = getRootAdminEmail();
-  const rootPassword = getRootAdminPassword();
+  const rootPassword = rootProfile.passwordOverride ?? getRootAdminPassword();
 
   if (email === rootEmail && passwordInput === rootPassword) {
     return {
       email: rootEmail,
-      name: "Overall Admin",
-      role: "SUPER_ADMIN",
+      name: rootProfile.name,
+      bio: rootProfile.bio,
+      role: "super_admin",
+      permissions: SUPER_ADMIN_PERMISSIONS,
       exp: Date.now() + 1000 * 60 * 60 * 8,
     };
   }
 
   const user = usersStore.find((u) => u.email === email);
-  if (!user || !verifyPassword(passwordInput, user.passwordHash)) {
-    return null;
-  }
+  if (!user || user.status === "ARCHIVED") return null;
+  if (!verifyPassword(passwordInput, user.passwordHash)) return null;
 
   return {
     email: user.email,
     name: user.name,
-    role: user.role,
+    bio: user.bio,
+    role: "staff",
+    permissions: user.permissions,
     exp: Date.now() + 1000 * 60 * 60 * 8,
   };
 }
 
 export function createInvite(params: {
   email: string;
-  role: "CATALOG_EDITOR" | "SALES_REP";
+  permissions: StaffPermissions;
   invitedBy: string;
 }): { rawToken: string; invite: StoredInvite } {
   const normalizedEmail = params.email.trim().toLowerCase();
   if (normalizedEmail === getRootAdminEmail()) {
-    throw new Error("Cannot invite the overall admin email.");
+    throw new Error("Cannot invite the overall super admin email.");
   }
   const rawToken = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
@@ -192,7 +469,7 @@ export function createInvite(params: {
   const invite: StoredInvite = {
     id: randomBytes(8).toString("hex"),
     email: normalizedEmail,
-    role: params.role,
+    permissions: params.permissions,
     tokenHash,
     invitedBy: params.invitedBy,
     expiresAt: Date.now() + 1000 * 60 * 60 * 24,
@@ -205,6 +482,7 @@ export function createInvite(params: {
 export function acceptInviteToken(params: {
   rawToken: string;
   fullName: string;
+  bio: string;
   password: string;
 }): StoredAdminUser {
   const tokenHash = createHash("sha256").update(params.rawToken).digest("hex");
@@ -219,8 +497,11 @@ export function acceptInviteToken(params: {
     id: randomBytes(8).toString("hex"),
     email: invite.email,
     name: params.fullName.trim(),
-    role: invite.role,
+    bio: params.bio.trim(),
+    role: "staff",
+    permissions: invite.permissions,
     passwordHash: hashPassword(params.password),
+    status: "ACTIVE",
     createdAt: new Date().toISOString(),
   };
 
@@ -231,12 +512,81 @@ export function acceptInviteToken(params: {
   recordUserActivity({
     actorEmail: user.email,
     actorName: user.name,
-    actorRole: user.role,
+    actorRole: "staff",
     action: "ACCEPTED_INVITE",
-    target: `Activated ${user.role} account`,
+    target: "Activated staff account & set profile",
   });
 
   return user;
+}
+
+export function updateOwnProfile(params: {
+  email: string;
+  role: AdminRole;
+  fullName: string;
+  bio: string;
+  newPassword?: string;
+}): void {
+  if (params.role === "super_admin") {
+    rootProfile.name = params.fullName.trim();
+    rootProfile.bio = params.bio.trim();
+    if (params.newPassword) {
+      rootProfile.passwordOverride = params.newPassword;
+    }
+    return;
+  }
+
+  const user = usersStore.find((u) => u.email === params.email);
+  if (!user) throw new Error("User not found.");
+  user.name = params.fullName.trim();
+  user.bio = params.bio.trim();
+  if (params.newPassword) {
+    user.passwordHash = hashPassword(params.newPassword);
+  }
+}
+
+export function adminManageStaff(params: {
+  targetEmail: string;
+  action: "update_permissions" | "reset_password" | "archive" | "unarchive" | "delete";
+  permissions?: StaffPermissions;
+  tempPassword?: string;
+}): void {
+  const email = params.targetEmail.trim().toLowerCase();
+  if (email === getRootAdminEmail() && params.action !== "reset_password") {
+    throw new Error("Cannot archive or delete the overall super admin.");
+  }
+
+  if (email === getRootAdminEmail() && params.action === "reset_password") {
+    if (!params.tempPassword || params.tempPassword.length < 10) {
+      throw new Error("Password must be at least 10 characters.");
+    }
+    rootProfile.passwordOverride = params.tempPassword;
+    return;
+  }
+
+  const idx = usersStore.findIndex((u) => u.email === email);
+  if (idx < 0) throw new Error("Staff account not found.");
+
+  switch (params.action) {
+    case "update_permissions":
+      if (params.permissions) usersStore[idx].permissions = params.permissions;
+      break;
+    case "reset_password":
+      if (!params.tempPassword || params.tempPassword.length < 10) {
+        throw new Error("Temporary password must be at least 10 characters.");
+      }
+      usersStore[idx].passwordHash = hashPassword(params.tempPassword);
+      break;
+    case "archive":
+      usersStore[idx].status = "ARCHIVED";
+      break;
+    case "unarchive":
+      usersStore[idx].status = "ACTIVE";
+      break;
+    case "delete":
+      usersStore.splice(idx, 1);
+      break;
+  }
 }
 
 export function recordUserActivity(input: {
@@ -262,40 +612,180 @@ export function recordUserActivity(input: {
   return entry;
 }
 
-export function listTeamMembers(): Array<{
+export interface TeamMemberRecord {
   email: string;
   name: string;
+  bio: string;
   role: AdminRole;
-  status: "ACTIVE" | "INVITED";
-}> {
+  permissions: StaffPermissions;
+  status: "ACTIVE" | "INVITED" | "ARCHIVED";
+}
+
+export function listTeamMembers(): TeamMemberRecord[] {
   const rootEmail = getRootAdminEmail();
-  const activeUsers = usersStore.map((u) => ({
+  const activeOrArchived: TeamMemberRecord[] = usersStore.map((u) => ({
     email: u.email,
     name: u.name,
-    role: u.role as AdminRole,
-    status: "ACTIVE" as const,
+    bio: u.bio,
+    role: "staff",
+    permissions: u.permissions,
+    status: u.status,
   }));
-  const pendingInvites = invitesStore
+
+  const pendingInvites: TeamMemberRecord[] = invitesStore
     .filter((i) => !i.used && Date.now() <= i.expiresAt)
     .map((i) => ({
       email: i.email,
       name: "Pending Acceptance",
-      role: i.role as AdminRole,
-      status: "INVITED" as const,
+      bio: "",
+      role: "staff",
+      permissions: i.permissions,
+      status: "INVITED",
     }));
 
   return [
     {
       email: rootEmail,
-      name: "Overall Admin",
-      role: "SUPER_ADMIN",
+      name: rootProfile.name,
+      bio: rootProfile.bio,
+      role: "super_admin",
+      permissions: SUPER_ADMIN_PERMISSIONS,
       status: "ACTIVE",
     },
-    ...activeUsers,
+    ...activeOrArchived,
     ...pendingInvites,
   ];
 }
 
 export function listUserActivities(): UserActivityEntry[] {
   return [...activityStore];
+}
+
+export function addIncomingQuote(
+  quote: Omit<
+    StoredQuote,
+    "status" | "handledByEmail" | "handledByName" | "handledAt" | "notes" | "createdAt"
+  >
+): StoredQuote {
+  const entry: StoredQuote = {
+    ...quote,
+    status: "pending",
+    handledByEmail: null,
+    handledByName: null,
+    handledAt: null,
+    notes: "",
+    createdAt: new Date().toLocaleString("en-KE"),
+  };
+  quotesStore.unshift(entry);
+  return entry;
+}
+
+export function listQuotesForSession(session: AdminSession): StoredQuote[] {
+  if (session.role === "super_admin") return [...quotesStore];
+  if (!session.permissions.canHandleQuotes) return [];
+  if (session.permissions.salesQuoteScope === "all") return [...quotesStore];
+  return quotesStore.filter((q) => q.handledByEmail === session.email);
+}
+
+export function updateQuoteStatus(params: {
+  rfqRef: string;
+  status: "pending" | "handled";
+  notes?: string;
+  actor: AdminSession;
+}): StoredQuote {
+  const quote = quotesStore.find((q) => q.rfqRef === params.rfqRef);
+  if (!quote) throw new Error("Quote not found.");
+
+  if (
+    params.actor.role === "staff" &&
+    params.actor.permissions.salesQuoteScope === "assigned_only" &&
+    quote.handledByEmail !== params.actor.email
+  ) {
+    throw new Error("Forbidden: quote is not assigned to your account.");
+  }
+
+  quote.status = params.status;
+  if (params.notes !== undefined) quote.notes = params.notes;
+  if (params.status === "handled") {
+    quote.handledByEmail = params.actor.email;
+    quote.handledByName = params.actor.name;
+    quote.handledAt = new Date().toLocaleString("en-KE");
+  } else {
+    quote.handledByEmail = null;
+    quote.handledByName = null;
+    quote.handledAt = null;
+  }
+  return quote;
+}
+
+export function listAdminProducts(): ProductFactSheet[] {
+  return [...productsStore];
+}
+
+export function upsertAdminProduct(product: ProductFactSheet): ProductFactSheet {
+  const idx = productsStore.findIndex((p) => p.slug === product.slug);
+  if (idx >= 0) productsStore[idx] = product;
+  else productsStore.unshift(product);
+  return product;
+}
+
+export function listAllArticles(): EditorialArticle[] {
+  return [...articlesStore];
+}
+
+export function getArticleBySlug(slug: string): EditorialArticle | undefined {
+  return articlesStore.find((a) => a.slug === slug);
+}
+
+export function upsertArticle(
+  incoming: EditorialArticle
+): { article: EditorialArticle; shouldBroadcastSocial: boolean } {
+  const slugConflict = articlesStore.find(
+    (a) => a.slug === incoming.slug && a.id !== incoming.id
+  );
+  if (slugConflict) {
+    throw new Error(`An article with slug "${incoming.slug}" already exists.`);
+  }
+
+  const idx = articlesStore.findIndex((a) => a.id === incoming.id);
+  const prevStatus = idx >= 0 ? articlesStore[idx].status : null;
+  const { updated, shouldBroadcastSocial } = applyIdempotentSocialPublish(
+    prevStatus,
+    incoming,
+    new Date().toISOString()
+  );
+
+  if (idx >= 0) articlesStore[idx] = updated;
+  else articlesStore.unshift(updated);
+
+  return { article: updated, shouldBroadcastSocial };
+}
+
+export function recordArticleView(articleId: string, sessionHash: string): void {
+  const nowMs = Date.now();
+  const todayUtc = new Date(nowMs).toISOString().slice(0, 10);
+  const recentExists = viewsStore.some(
+    (v) =>
+      v.articleId === articleId &&
+      v.sessionHash === sessionHash &&
+      new Date(v.viewedAtMs).toISOString().slice(0, 10) === todayUtc
+  );
+  if (!recentExists) {
+    viewsStore.push({ articleId, sessionHash, viewedAtMs: nowMs });
+    const art = articlesStore.find((a) => a.id === articleId);
+    if (art) art.viewCountTotal += 1;
+  }
+}
+
+export function listArticleViews(): ArticleViewRecord[] {
+  return [...viewsStore];
+}
+
+export function getSiteConfig(): SiteConfig {
+  return structuredClone(siteConfigStore);
+}
+
+export function updateSiteConfig(patch: Partial<SiteConfig>): SiteConfig {
+  Object.assign(siteConfigStore, structuredClone(patch));
+  return getSiteConfig();
 }

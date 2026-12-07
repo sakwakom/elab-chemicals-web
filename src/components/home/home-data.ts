@@ -45,7 +45,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     subheadline:
       "Hard-water tolerant alkaline cleaners (Alkatex G) and terminal PAA sanitizers (Paraxyl LS) validated by on-site titration audits.",
     primaryCtaLabel: "View CIP & SIP Range",
-    primaryCtaHref: "/products?category=cip-sip",
+    primaryCtaHref: "/products?category=cip-sip-sanitizers",
    secondaryCtaLabel: "View Alkatex G Specs",
     secondaryCtaHref: "/products/alkatex-g",
     visualTag: "ALKATEX G · PARAXYL LS",
@@ -57,7 +57,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     subheadline:
       "Custom dosage programs with Boilerguard BG 63, Steamguard 301, and Biotreat biocides backed by lab water analysis.",
     primaryCtaLabel: "Explore Water Treatment",
-    primaryCtaHref: "/products?category=water-treatment",
+    primaryCtaHref: "/products?category=process-water-treatment",
     secondaryCtaLabel: "Book Water Assessment",
     secondaryCtaHref: "/contact?topic=water-audit",
     visualTag: "BOILERGUARD · BIOTREAT",
@@ -88,7 +88,7 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     title: "CIP & SIP Sanitizers",
     description:
       "Caustic alkaline, acid descalers, and peracetic acid closed-line sanitizers.",
-    href: "/products?category=cip-sip",
+    href: "/products?category=cip-sip-sanitizers",
     badge: "Alkatex G · Supacid PN",
     tone: "blue",
   },
@@ -106,7 +106,7 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     title: "Process Water Treatment",
     description:
       "Boiler scale/oxygen scavengers, condensate protection, and cooling biocides.",
-    href: "/products?category=water-treatment",
+    href: "/products?category=process-water-treatment",
     badge: "Boilerguard · Biotreat",
     tone: "green",
   },
@@ -115,7 +115,7 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     title: "Commercial Laundry",
     description:
       "Oxygenated destainers, mainwash builders, and fabric softeners for hospitality.",
-    href: "/products?category=laundry",
+    href: "/products?category=commercial-laundry",
     badge: "Adox · Alkali Boost",
     tone: "navy",
   },

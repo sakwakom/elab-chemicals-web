@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import type { PackSize, ProductFactSheet } from "@/features/catalog/schema";
 import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
+import { CurrentYear } from "@/components/ui/CurrentYear";
 
 export function FactSheetQuoteBox({ product }: { product: ProductFactSheet }) {
   const { addItem } = useQuoteBasket();
@@ -26,7 +27,7 @@ export function FactSheetQuoteBox({ product }: { product: ProductFactSheet }) {
       className="rounded-[12px] border border-[var(--color-border)] bg-white p-6"
     >
       <h2 className="text-base font-bold text-[var(--color-text)]">
-        Select 2026 Pack Size
+        Select <CurrentYear /> Pack Size
       </h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {product.packSizes.map((pack) => {

@@ -16,19 +16,23 @@ export type NavIconName =
   | "heartPulse"
   | "tractor";
 
+export interface MegaMenuSpotlight {
+  type: "product" | "article";
+  badge: string;
+  title: string;
+  codeOrMeta: string;
+  summary: string;
+  pills: string[];
+  href: string;
+}
+
 export interface MegaMenuLinkItem {
   id: string;
   label: string;
   description: string;
   href: string;
   icon: NavIconName;
-  preview: {
-    title: string;
-    code: string;
-    summary: string;
-    packs: string[];
-    href: string;
-  };
+  preview: MegaMenuSpotlight;
 }
 
 export interface MegaMenuConfig {
@@ -64,10 +68,12 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             href: "/products?category=personal-hygiene",
             icon: "droplets",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Alpur Hand Clean",
-              code: "71004",
+              codeOrMeta: "72001",
               summary: "Gentle antibacterial hand soap for food handling and clinical wash stations.",
-              packs: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
+              pills: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
               href: "/products/alpur-hand-clean",
             },
           },
@@ -78,10 +84,12 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             href: "/products?category=warewashing",
             icon: "utensils",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Pride Multiplus",
-              code: "71012",
+              codeOrMeta: "72006",
               summary: "Concentrated commercial dishwashing detergent for tunnel and hood machines.",
-              packs: ["5Ltrs", "20Ltrs"],
+              pills: ["5Ltrs", "20Ltrs"],
               href: "/products/pride-multiplus",
             },
           },
@@ -92,10 +100,12 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             href: "/products?category=housekeeping",
             icon: "sparkles",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Drain-Max GC",
-              code: "72022",
+              codeOrMeta: "72019",
               summary: "Bio-enzymatic drain maintainer for commercial kitchens and processing floors.",
-              packs: ["5Ltrs", "20Ltrs"],
+              pills: ["5Ltrs", "20Ltrs"],
               href: "/products/drain-max-gc",
             },
           },
@@ -103,14 +113,16 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             id: "commercial-laundry",
             label: "Commercial Laundry",
             description: "Destainers, builders & softeners",
-            href: "/products?category=laundry",
+            href: "/products?category=commercial-laundry",
             icon: "shirt",
             preview: {
-              title: "Adox Destainer",
-              code: "71028",
-              summary: "Oxygenated fabric brightener safe for hospitality linen and hospital textiles.",
-              packs: ["20Ltrs", "20Kgs"],
-              href: "/products/adox-destainer",
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Tidex Super 50",
+              codeOrMeta: "72007",
+              summary: "Built commercial laundry detergent safe for hospitality and hospital linen.",
+              pills: ["20Ltrs", "20Kgs"],
+              href: "/products/tidex-super-50",
             },
           },
         ],
@@ -119,58 +131,66 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
         heading: "INDUSTRIAL & SPECIALTY",
         items: [
           {
-            id: "cip-sip",
+            id: "cip-sip-sanitizers",
             label: "CIP & SIP Sanitizers",
             description: "Alkaline, acid & PAA line cleaners",
-            href: "/products?category=cip-sip",
+            href: "/products?category=cip-sip-sanitizers",
             icon: "shieldCheck",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Alkatex G",
-              code: "72003",
+              codeOrMeta: "72003",
               summary: "Heavy-duty alkaline CIP detergent for dairy, brewery, and beverage lines.",
-              packs: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
               href: "/products/alkatex-g",
             },
           },
           {
-            id: "foam-cleaning",
+            id: "foam-cleaning-cop",
             label: "Foam Cleaning (COP)",
             description: "High-cling foam detergents",
-            href: "/products?category=foam-cop",
+            href: "/products?category=foam-cleaning-cop",
             icon: "waves",
             preview: {
-              title: "HC Duo",
-              code: "72011",
-              summary: "Chlorinated high-foam alkaline cleaner for slaughterhouses and open plant.",
-              packs: ["5Ltrs", "20Ltrs"],
-              href: "/products/hc-duo",
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Adox 19",
+              codeOrMeta: "72013",
+              summary: "Corrosion-inhibited alkaline foam detergent for tanks, conveyors, and walls.",
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              href: "/products/adox-19",
             },
           },
           {
-            id: "conveyor-lubes",
+            id: "conveyor-lubricants",
             label: "Conveyor Lubricants",
             description: "Soap & silicone-free chain lubes",
             href: "/products?category=conveyor-lubricants",
             icon: "cog",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Lubrasol SP",
-              code: "72031",
+              codeOrMeta: "72005",
               summary: "Synthetic conveyor lubricant protecting PET, glass, and stainless chains.",
-              packs: ["20Ltrs", "200Ltrs"],
+              pills: ["20Ltrs", "200Ltrs"],
               href: "/products/lubrasol-sp",
             },
           },
           {
-            id: "water-treatment",
+            id: "process-water-treatment",
             label: "Process Water Treatment",
             description: "Boilers, steam & cooling towers",
-            href: "/products?category=water-treatment",
+            href: "/products?category=process-water-treatment",
             icon: "flaskConical",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Boilerguard BG 63",
-              code: "72041",
+              codeOrMeta: "72041",
               summary: "Scale inhibitor and oxygen scavenger tailored to plant feedwater hardness.",
-              packs: ["20Ltrs", "Custom"],
+              pills: ["20Ltrs", "200Ltrs"],
               href: "/products/boilerguard-bg-63",
             },
           },
@@ -178,28 +198,32 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             id: "drilling-additives",
             label: "Drilling Additives",
             description: "Industrial foamers & polymers",
-            href: "/products?category=drilling",
+            href: "/products?category=drilling-additives",
             icon: "drill",
             preview: {
-              title: "Elab BoreFoam",
-              code: "73002",
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Drill Dex",
+              codeOrMeta: "73001",
               summary: "High-stability drilling foamer engineered for borehole and geotechnical work.",
-              packs: ["20Ltrs", "200Ltrs"],
-              href: "/products/elab-borefoam",
+              pills: ["20Ltrs", "200Ltrs"],
+              href: "/products/drill-dex",
             },
           },
           {
-            id: "consultancy",
+            id: "on-site-consultancy",
             label: "On-Site Consultancy",
             description: "Hygiene audits & dosing validation",
             href: "/contact?topic=audit",
             icon: "clipboardCheck",
             preview: {
-              title: "Free Site Hygiene Audit",
-              code: "SLA-3E",
+              type: "article",
+              badge: "TECHNICAL GUIDE",
+              title: "Optimizing Dairy CIP Cycles",
+              codeOrMeta: "GUIDE",
               summary: "Titration checks, CIP cycle validation, and cost-in-use benchmarking on site.",
-              packs: ["Thika", "Nationwide"],
-              href: "/contact?topic=audit",
+              pills: ["Thika Lab", "Nationwide SLA"],
+              href: "/blog/optimizing-dairy-cip-cycles",
             },
           },
         ],
@@ -222,13 +246,15 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             id: "dairy-beverage",
             label: "Dairy & Beverage Processing",
             description: "CIP, PAA & conveyor lubrication",
-            href: "/products?industry=dairy-beverage",
+            href: "/products?category=cip-sip-sanitizers",
             icon: "factory",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Paraxyl LS",
-              code: "72019",
+              codeOrMeta: "72009",
               summary: "Peracetic acid terminal sanitizer for cold aseptic & pasteurizer circuits.",
-              packs: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
               href: "/products/paraxyl-ls",
             },
           },
@@ -236,14 +262,16 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             id: "agriculture",
             label: "Meat, Poultry & Agri-Pack",
             description: "COP foam & bio-security",
-            href: "/products?industry=agri-pack",
+            href: "/products?category=foam-cleaning-cop",
             icon: "tractor",
             preview: {
-              title: "DryTexx SP10",
-              code: "72014",
-              summary: "Fast-evaporating sanitizer for low-moisture processing and dry packing zones.",
-              packs: ["5Ltrs", "20Ltrs"],
-              href: "/products/drytexx-sp10",
+              type: "product",
+              badge: "FEATURED PRODUCT",
+              title: "Adox 19",
+              codeOrMeta: "72013",
+              summary: "Corrosion-inhibited alkaline foam cleaner for open-plant equipment.",
+              pills: ["5Ltrs", "20Ltrs", "200Ltrs"],
+              href: "/products/adox-19",
             },
           },
         ],
@@ -255,13 +283,15 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             id: "hospitality",
             label: "Hotels, Catering & Institutions",
             description: "Kitchen, laundry & guest hygiene",
-            href: "/products?industry=hospitality",
+            href: "/products?category=warewashing",
             icon: "building2",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Pride Multiplus",
-              code: "71012",
+              codeOrMeta: "72006",
               summary: "High-efficiency kitchen sanitation & low-cost-in-use laundry care.",
-              packs: ["5Ltrs", "20Ltrs"],
+              pills: ["5Ltrs", "20Ltrs"],
               href: "/products/pride-multiplus",
             },
           },
@@ -269,13 +299,15 @@ export const MEGA_MENUS: Record<MegaMenuKey, MegaMenuConfig> = {
             id: "healthcare",
             label: "Hospitals & Clinics",
             description: "High-level disinfection & hand care",
-            href: "/products?industry=healthcare",
+            href: "/products?category=personal-hygiene",
             icon: "heartPulse",
             preview: {
+              type: "product",
+              badge: "FEATURED PRODUCT",
               title: "Alpur Hand Clean",
-              code: "71004",
+              codeOrMeta: "72001",
               summary: "Dermatologically tested clinical hand hygiene & ward surface disinfection.",
-              packs: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
+              pills: ["0.5Ltrs", "5Ltrs", "20Ltrs"],
               href: "/products/alpur-hand-clean",
             },
           },

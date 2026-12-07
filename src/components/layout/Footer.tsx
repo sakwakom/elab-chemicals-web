@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { BrandLogo } from "../ui/BrandLogo";
+import { CurrentYear } from "@/components/ui/CurrentYear";
 
 
 export function Footer() {
@@ -15,7 +16,7 @@ export function Footer() {
             CIP/SIP sanitation, and process water treatment solutions.
           </p>
           <p className="mt-6 text-xs text-[#93c5fd]">
-           © 2026 Elab Chemicals Ltd. All rights reserved.
+           © <CurrentYear /> Elab Chemicals Ltd.
           </p>
         </div>
 
@@ -31,7 +32,7 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/products?category=cip-sip" className="hover:underline">
+              <Link href="/products?category=cip-sip-sanitizers" className="hover:underline">
                 CIP &amp; SIP Sanitizers
               </Link>
             </li>
@@ -41,7 +42,7 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/products?category=water-treatment" className="hover:underline">
+              <Link href="/products?category=process-water-treatment" className="hover:underline">
                 Process Water Treatment
               </Link>
             </li>

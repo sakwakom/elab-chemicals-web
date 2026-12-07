@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UNIFIED_CATEGORIES } from "./taxonomy";
 
 export const PACK_SIZE_VALUES = [
   "0.5Ltrs",
@@ -23,16 +24,10 @@ export const SURFACE_VALUES = [
   "PVC / Drains",
 ] as const;
 
-export const CATEGORY_VALUES = [
-  { id: "personal-hygiene", label: "Personal Hygiene" },
-  { id: "warewashing", label: "Warewashing & Kitchen" },
-  { id: "housekeeping", label: "Housekeeping" },
-  { id: "laundry", label: "Commercial Laundry" },
-  { id: "cip-sip", label: "CIP & SIP Sanitizers" },
-  { id: "foam-cop", label: "Foam Cleaning (COP)" },
-  { id: "conveyor-lubricants", label: "Conveyor Lubricants" },
-  { id: "water-treatment", label: "Process Water Treatment" },
-] as const;
+export const CATEGORY_VALUES = UNIFIED_CATEGORIES.map((c) => ({
+  id: c.slug,
+  label: c.name,
+}));
 
 export const VerifiedDosingRowSchema = z.object({
   application: z.string(),
@@ -47,6 +42,8 @@ export const ProductFactSheetSchema = z.object({
   searchAliases: z.array(z.string()),
   categoryId: z.string(),
   categoryLabel: z.string(),
+  tags: z.array(z.string()).default([]),
+  featuredForMenu: z.boolean().optional(),
   shortSummary: z.string(),
   activeChemistry: z.string(),
   applicationMode: z.enum([
@@ -68,10 +65,6 @@ export const ProductFactSheetSchema = z.object({
   ppeSummary: z.string(),
   storageNote: z.string(),
   sdsUrl: z.string().nullable(),
-  /** Only populated when verified TDS dosing ratios are provided by Elab */
-  verifiedDosingSpecs: z.array(VerifiedDosingRowSchema).optional(),
-
-  // Add inside ProductFactSheetSchema in src/features/catalog/schema.ts:
   tdsPdfUrl: z.string().nullable().optional(),
   productSpecs: z
     .object({
@@ -88,6 +81,7 @@ export const ProductFactSheetSchema = z.object({
       internal: z.string(),
     })
     .optional(),
+  verifiedDosingSpecs: z.array(VerifiedDosingRowSchema).optional(),
 });
 
 export type PackSize = (typeof PACK_SIZE_VALUES)[number];

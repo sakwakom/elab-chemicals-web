@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu, Phone, Search, ShoppingBag, X } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
@@ -13,12 +13,25 @@ interface HeaderProps {
   blogEnabled?: boolean;
 }
 
+const emptySubscribe = () => () => {};
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
 export function Header({ blogEnabled = true }: HeaderProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/";
   const isHome = pathname === "/";
+  const isClient = useIsClient();
   const { totalCount, openDrawer } = useQuoteBasket();
+
   const [openMenu, setOpenMenu] = useState<MegaMenuKey | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const mobileOpen = mobileMenuPath === pathname;
 
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -38,7 +51,7 @@ export function Header({ blogEnabled = true }: HeaderProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpenMenu(null);
-        setMobileOpen(false);
+        setMobileMenuPath(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -81,10 +94,12 @@ export function Header({ blogEnabled = true }: HeaderProps) {
   const isActiveRoute = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
+  const displayCount = isClient ? totalCount : 0;
+
   const quoteHint =
-    totalCount === 0
+    displayCount === 0
       ? "No items in quote basket yet"
-      : `Open quote basket (${totalCount} ${totalCount === 1 ? "item" : "items"})`;
+      : `Open quote basket (${displayCount} ${displayCount === 1 ? "item" : "items"})`;
 
   const navItemClass = (active: boolean) => {
     if (isHome) {
@@ -112,7 +127,10 @@ export function Header({ blogEnabled = true }: HeaderProps) {
           href="/"
           data-hint="Go to Elab Chemicals homepage"
           className="flex min-h-[44px] items-center rounded-[6px] pr-2"
-          onClick={() => setOpenMenu(null)}
+          onClick={() => {
+            setOpenMenu(null);
+            setMobileMenuPath(null);
+          }}
         >
           <BrandLogo variant={isHome ? "light" : "dark"} />
         </Link>
@@ -203,11 +221,11 @@ export function Header({ blogEnabled = true }: HeaderProps) {
               onMouseEnter={scheduleClose}
               data-hint="Read technical hygiene articles"
               className={`relative flex min-h-[44px] items-center rounded-[6px] px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-                isActiveRoute("/blog")
+                isActiveRoute("/blog") || isActiveRoute("/news")
               )}`}
             >
               Blog
-              {isActiveRoute("/blog") && (
+              {(isActiveRoute("/blog") || isActiveRoute("/news")) && (
                 <span className="absolute inset-x-3 -bottom-[14px] h-[3px] bg-[var(--color-primary)]" />
               )}
             </Link>
@@ -263,7 +281,7 @@ export function Header({ blogEnabled = true }: HeaderProps) {
             }`}
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-            <span>Quote ({totalCount})</span>
+            <span>Quote ({displayCount})</span>
           </button>
 
           <Link
@@ -286,13 +304,17 @@ export function Header({ blogEnabled = true }: HeaderProps) {
             className="flex h-11 items-center gap-1.5 rounded-[6px] border border-[var(--color-brand-blue)] bg-white px-3 text-sm font-semibold tabular-nums text-[var(--color-brand-navy)]"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-            <span>{totalCount}</span>
+            <span>{displayCount}</span>
           </button>
           <button
             type="button"
+            data-hint="Toggle navigation menu"
+            data-hint-align="right"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((prev) => !prev)}
+            onClick={() =>
+              setMobileMenuPath((prev) => (prev === pathname ? null : pathname))
+            }
             className={`flex h-11 w-11 items-center justify-center rounded-[6px] border ${
               isHome
                 ? "border-[var(--color-border)] text-[var(--color-text)]"
@@ -321,7 +343,8 @@ export function Header({ blogEnabled = true }: HeaderProps) {
           <div className="space-y-2">
             <Link
               href="/"
-              onClick={() => setMobileOpen(false)}
+              data-hint="Open Elab homepage"
+              onClick={() => setMobileMenuPath(null)}
               className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
             >
               Home
@@ -341,7 +364,8 @@ export function Header({ blogEnabled = true }: HeaderProps) {
                       <Link
                         key={item.id}
                         href={item.href}
-                        onClick={() => setMobileOpen(false)}
+                        data-hint="Browse product division"
+                        onClick={() => setMobileMenuPath(null)}
                         className="flex min-h-[44px] items-center rounded-[6px] px-2 text-sm font-medium hover:bg-[var(--color-nav-active-bg)]"
                       >
                         {item.label}
@@ -352,7 +376,8 @@ export function Header({ blogEnabled = true }: HeaderProps) {
             ))}
             <Link
               href="/about"
-              onClick={() => setMobileOpen(false)}
+              data-hint="Read Elab Code of Conduct"
+              onClick={() => setMobileMenuPath(null)}
               className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
             >
               About Us &amp; Code of Conduct
@@ -360,7 +385,8 @@ export function Header({ blogEnabled = true }: HeaderProps) {
             {blogEnabled && (
               <Link
                 href="/blog"
-                onClick={() => setMobileOpen(false)}
+                data-hint="Read technical blog"
+                onClick={() => setMobileMenuPath(null)}
                 className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
               >
                 Blog
@@ -368,7 +394,8 @@ export function Header({ blogEnabled = true }: HeaderProps) {
             )}
             <Link
               href="/contact"
-              onClick={() => setMobileOpen(false)}
+              data-hint="Contact Elab Chemicals"
+              onClick={() => setMobileMenuPath(null)}
               className="flex min-h-[48px] items-center rounded-[6px] px-3 text-base font-semibold hover:bg-[var(--color-surface)]"
             >
               Contact
@@ -378,6 +405,7 @@ export function Header({ blogEnabled = true }: HeaderProps) {
           <div className="mt-6 grid grid-cols-2 gap-2 border-t border-[var(--color-border)] pt-4">
             <a
               href="tel:+254705789408"
+              data-hint="Call Elab Thika head office"
               className="flex min-h-[44px] items-center justify-center gap-2 rounded-[6px] border border-[var(--color-border)] text-sm font-semibold text-[var(--color-brand-navy)]"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
@@ -385,13 +413,14 @@ export function Header({ blogEnabled = true }: HeaderProps) {
             </a>
             <button
               type="button"
+              data-hint="Open quote request basket"
               onClick={() => {
-                setMobileOpen(false);
+                setMobileMenuPath(null);
                 openDrawer();
               }}
               className="flex min-h-[44px] items-center justify-center rounded-[6px] bg-[var(--color-primary)] text-sm font-semibold text-white"
             >
-              Quote Basket ({totalCount})
+              Quote Basket ({displayCount})
             </button>
           </div>
         </div>

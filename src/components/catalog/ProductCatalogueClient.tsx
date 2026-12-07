@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Filter, Search, ShieldCheck, ShoppingBag, X } from "lucide-react";
+import { CurrentYear } from "@/components/ui/CurrentYear";
 import {
   CATEGORY_VALUES,
   PACK_SIZE_VALUES,
@@ -23,6 +24,23 @@ interface ProductCatalogueClientProps {
 export function ProductCatalogueClient({ products }: ProductCatalogueClientProps) {
   const searchParams = useSearchParams();
   const initialCategory = searchParams.get("category") ?? "";
+  return (
+    <CatalogueInner
+      key={initialCategory || "__all__"}
+      products={products}
+      initialCategory={initialCategory}
+    />
+  );
+}
+
+function CatalogueInner({
+  products,
+  initialCategory,
+}: {
+  products: ProductFactSheet[];
+  initialCategory: string;
+}) {
+  const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { addItem } = useQuoteBasket();
 
@@ -57,6 +75,15 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
     updateDebouncedQuery(value);
   };
 
+  const handleSelectCategory = (categorySlug: string) => {
+    setSelectedCategory(categorySlug);
+    setSelectedSurfaces([]);
+    setSelectedPack("");
+    setRawQuery("");
+    setDebouncedQuery("");
+    router.replace(categorySlug ? `/products?category=${categorySlug}` : "/products");
+  };
+
   const toggleSurface = (surface: SurfaceMaterial) => {
     setSelectedSurfaces((prev) =>
       prev.includes(surface)
@@ -66,11 +93,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
   };
 
   const clearAll = () => {
-    setRawQuery("");
-    setDebouncedQuery("");
-    setSelectedCategory("");
-    setSelectedSurfaces([]);
-    setSelectedPack("");
+    handleSelectCategory("");
   };
 
   const filtered = useMemo(
@@ -84,15 +107,24 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
     [products, debouncedQuery, selectedCategory, selectedSurfaces, selectedPack]
   );
 
+  const activeCategoryLabel =
+    CATEGORY_VALUES.find((c) => c.id === selectedCategory)?.label ?? null;
+
   return (
-    <div className="bg-[var(--color-surface)] pb-16">
-      <section className="border-b border-[var(--color-border)] bg-white py-8">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+    <div className="bg-(--color-surface) pb-16">
+      <section className="border-b border-(--color-border) bg-white py-8">
+        <div className="mx-auto flex max-w-360 flex-col gap-4 px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--color-text)] sm:text-4xl">
-              2026 Chemical Product Catalogue
+            <h1 className="text-2xl font-bold text-(--color-text) sm:text-4xl">
+              {activeCategoryLabel
+                ? activeCategoryLabel
+                : (
+                  <>
+                    <CurrentYear /> Chemical Product Catalogue
+                  </>
+                )}
             </h1>
-            <p className="mt-1 text-sm text-[var(--color-muted)]">
+            <p className="mt-1 text-sm text-(--color-muted)">
               Showing {filtered.length} of {products.length} standardized formulations ·
               Matches container labels &amp; catalogue aliases
             </p>
@@ -100,7 +132,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
 
           <div className="relative w-full lg:max-w-md">
             <Search
-              className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[var(--color-muted)]"
+              className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-(--color-muted)"
               aria-hidden="true"
             />
             <input
@@ -110,21 +142,21 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder="Search label, alias, or code (e.g. DryTexx SP10, Alkatex, Adox 19)..."
               aria-label="Search chemical products"
-              className="min-h-[44px] w-full rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] pr-16 pl-10 text-sm text-[var(--color-text)] placeholder:text-[var(--color-muted)]"
+              className="min-h-11 w-full rounded-md border border-(--color-border) bg-(--color-surface) pr-16 pl-10 text-sm text-(--color-text) placeholder:text-(--color-muted)"
             />
-            <kbd className="pointer-events-none absolute top-2.5 right-3 rounded border border-[var(--color-border)] bg-white px-1.5 py-0.5 font-mono text-[11px] text-[var(--color-muted)]">
+            <kbd className="pointer-events-none absolute top-2.5 right-3 rounded border border-(--color-border) bg-white px-1.5 py-0.5 font-mono text-[11px] text-(--color-muted)">
               Ctrl+K
             </kbd>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto mt-8 grid max-w-[1440px] gap-6 px-6 lg:grid-cols-12 lg:px-8">
+      <div className="mx-auto mt-8 grid max-w-360 gap-6 px-6 lg:grid-cols-12 lg:px-8">
         {/* Left Filter Sidebar */}
-        <aside className="rounded-[12px] border border-[var(--color-border)] bg-white p-5 lg:col-span-3 lg:self-start">
+        <aside className="rounded-xl border border-(--color-border) bg-white p-5 lg:col-span-3 lg:self-start">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-text)]">
-              <Filter className="h-4 w-4 text-[var(--color-brand-blue)]" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 text-base font-bold text-(--color-text)">
+              <Filter className="h-4 w-4 text-(--color-brand-blue)" aria-hidden="true" />
               Filter Catalogue
             </h2>
             {(selectedCategory || selectedSurfaces.length > 0 || selectedPack || rawQuery) && (
@@ -132,7 +164,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                 type="button"
                 onClick={clearAll}
                 data-hint="Reset all catalogue search filters"
-                className="text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                className="text-xs font-semibold text-(--color-primary) hover:underline"
               >
                 Clear all
               </button>
@@ -140,17 +172,17 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
           </div>
 
           <div className="mt-6">
-            <p className="text-xs font-bold tracking-wider text-[var(--color-muted)] uppercase">
+            <p className="text-xs font-bold tracking-wider text-(--color-muted) uppercase">
               Product Category
             </p>
             <div className="mt-2 space-y-1">
               <button
                 type="button"
-                onClick={() => setSelectedCategory("")}
-                className={`flex min-h-[40px] w-full items-center rounded-[6px] px-2.5 text-left text-sm ${
+                onClick={() => handleSelectCategory("")}
+                className={`flex min-h-10 w-full items-center rounded-md px-2.5 text-left text-sm ${
                   selectedCategory === ""
-                    ? "bg-[var(--color-nav-active-bg)] font-bold text-[var(--color-nav-active-ink)]"
-                    : "text-[var(--color-text)] hover:bg-[var(--color-surface)]"
+                    ? "bg-(--color-nav-active-bg) font-bold text-(--color-nav-active-ink)"
+                    : "text-(--color-text) hover:bg-(--color-surface)"
                 }`}
               >
                 All Categories
@@ -159,11 +191,11 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`flex min-h-[40px] w-full items-center rounded-[6px] px-2.5 text-left text-sm ${
+                  onClick={() => handleSelectCategory(cat.id)}
+                  className={`flex min-h-10 w-full items-center rounded-md px-2.5 text-left text-sm ${
                     selectedCategory === cat.id
-                      ? "bg-[var(--color-nav-active-bg)] font-bold text-[var(--color-nav-active-ink)]"
-                      : "text-[var(--color-text)] hover:bg-[var(--color-surface)]"
+                      ? "bg-(--color-nav-active-bg) font-bold text-(--color-nav-active-ink)"
+                      : "text-(--color-text) hover:bg-(--color-surface)"
                   }`}
                 >
                   {cat.label}
@@ -172,8 +204,8 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
             </div>
           </div>
 
-          <div className="mt-6 border-t border-[var(--color-surface-alt)] pt-5">
-            <p className="text-xs font-bold tracking-wider text-[var(--color-muted)] uppercase">
+          <div className="mt-6 border-t border-(--color-surface-alt) pt-5">
+            <p className="text-xs font-bold tracking-wider text-(--color-muted) uppercase">
               Safe Surface Compatibility
             </p>
             <div className="mt-2.5 space-y-1.5">
@@ -184,17 +216,17 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                     key={surface}
                     type="button"
                     onClick={() => toggleSurface(surface)}
-                    className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-[6px] px-2 text-left text-sm ${
+                    className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm ${
                       active
-                        ? "bg-[var(--color-nav-active-bg)] font-semibold text-[var(--color-brand-navy)]"
-                        : "text-[var(--color-text)] hover:bg-[var(--color-surface)]"
+                        ? "bg-(--color-nav-active-bg) font-semibold text-(--color-brand-navy)"
+                        : "text-(--color-text) hover:bg-(--color-surface)"
                     }`}
                   >
                     <span
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                         active
-                          ? "border-[var(--color-eco)] bg-[var(--color-eco)] text-white"
-                          : "border-[var(--color-border)] bg-white"
+                          ? "border-(--color-eco) bg-(--color-eco) text-white"
+                          : "border-(--color-border) bg-white"
                       }`}
                     >
                       {active && <Check className="h-3 w-3" aria-hidden="true" />}
@@ -206,8 +238,8 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
             </div>
           </div>
 
-          <div className="mt-6 border-t border-[var(--color-surface-alt)] pt-5">
-            <p className="text-xs font-bold tracking-wider text-[var(--color-muted)] uppercase">
+          <div className="mt-6 border-t border-(--color-surface-alt) pt-5">
+            <p className="text-xs font-bold tracking-wider text-(--color-muted) uppercase">
               Standardized Pack Size
             </p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -218,10 +250,10 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                     key={pack}
                     type="button"
                     onClick={() => setSelectedPack(active ? "" : pack)}
-                    className={`min-h-[36px] rounded-[6px] border px-2.5 font-mono text-xs tabular-nums ${
+                    className={`min-h-9 rounded-md border px-2.5 font-mono text-xs tabular-nums ${
                       active
-                        ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] font-bold text-[var(--color-brand-navy)]"
-                        : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]"
+                        ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) font-bold text-(--color-brand-navy)"
+                        : "border-(--color-border) bg-(--color-surface) text-(--color-text)"
                     }`}
                   >
                     {pack}
@@ -235,11 +267,11 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
         {/* Product Results Grid */}
         <div className="lg:col-span-9">
           {filtered.length === 0 ? (
-            <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-10 text-center">
-              <p className="text-base font-bold text-[var(--color-text)]">
-                No chemical products matched &ldquo;{rawQuery || "your filters"}&rdquo;.
+            <div className="rounded-xl border border-(--color-border) bg-white p-10 text-center">
+              <p className="text-base font-bold text-(--color-text)">
+                No chemical products matched &ldquo;{rawQuery || activeCategoryLabel || "your filters"}&rdquo;.
               </p>
-              <p className="mt-2 text-sm text-[var(--color-muted)]">
+              <p className="mt-2 text-sm text-(--color-muted)">
                 Try clearing filters or ask our technical team for a custom formulation.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -247,7 +279,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                   type="button"
                   onClick={clearAll}
                   data-hint="Clear active search and filters"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] px-4 text-sm font-semibold text-[var(--color-text)]"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--color-border) px-4 text-sm font-semibold text-(--color-text)"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                   Clear Filters
@@ -255,7 +287,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                 <Link
                   href="/contact?topic=custom"
                   data-hint="Ask Elab for custom chemical blend"
-                  className="inline-flex min-h-[44px] items-center rounded-[6px] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                  className="inline-flex min-h-11 items-center rounded-md bg-(--color-primary) px-4 text-sm font-semibold text-white"
                 >
                   Ask a Specialist
                 </Link>
@@ -268,29 +300,29 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                 return (
                   <article
                     key={product.slug}
-                    className="flex flex-col justify-between rounded-[12px] border border-[var(--color-border)] bg-white p-5"
+                    className="flex flex-col justify-between rounded-xl border border-(--color-border) bg-white p-5"
                     style={{ boxShadow: "var(--shadow-sm)" }}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[var(--color-brand-blue)]">
+                        <span className="font-mono text-xs font-bold text-(--color-brand-blue)">
                           {product.code}
                         </span>
-                        <span className="rounded-[4px] bg-[var(--color-surface-alt)] px-2 py-0.5 text-xs font-semibold text-[var(--color-brand-navy)]">
+                        <span className="rounded-sm bg-(--color-surface-alt) px-2 py-0.5 text-xs font-semibold text-(--color-brand-navy)">
                           {product.categoryLabel}
                         </span>
                       </div>
 
-                      <h2 className="mt-3 text-base font-bold text-[var(--color-text)]">
+                      <h2 className="mt-3 text-base font-bold text-(--color-text)">
                         {product.canonicalName}
                       </h2>
                       {product.searchAliases.length > 0 && (
-                        <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+                        <p className="mt-0.5 text-xs text-(--color-muted)">
                           Alias: {product.searchAliases.join(", ")}
                         </p>
                       )}
 
-                      <p className="mt-2.5 text-sm text-[var(--color-muted)]">
+                      <p className="mt-2.5 text-sm text-(--color-muted)">
                         {product.shortSummary}
                       </p>
 
@@ -298,7 +330,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                         {product.safeSurfaces.slice(0, 2).map((surface) => (
                           <span
                             key={surface}
-                            className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--color-nav-active-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-eco)]"
+                            className="inline-flex items-center gap-1 rounded-sm bg-(--color-nav-active-bg) px-2 py-0.5 text-xs font-semibold text-(--color-eco)"
                           >
                             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                             {surface}
@@ -306,7 +338,6 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                         ))}
                       </div>
 
-                      {/* Clickable Pack Selector */}
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {product.packSizes.map((pack) => {
                           const selected = pack === activePack;
@@ -321,10 +352,10 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                                 }))
                               }
                               data-hint={`Select ${pack} container size`}
-                              className={`rounded-[4px] border px-2 py-1 font-mono text-xs tabular-nums ${
+                              className={`rounded-sm border px-2 py-1 font-mono text-xs tabular-nums ${
                                 selected
-                                  ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] font-bold text-[var(--color-brand-navy)]"
-                                  : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]"
+                                  ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) font-bold text-(--color-brand-navy)"
+                                  : "border-(--color-border) bg-(--color-surface) text-(--color-text)"
                               }`}
                             >
                               {pack}
@@ -347,7 +378,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                           })
                         }
                         data-hint={`Add ${activePack} to quote basket`}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[6px] bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-(--color-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--color-primary-hover)"
                       >
                         <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                         Add to Quote Basket
@@ -355,7 +386,7 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
                       <Link
                         href={`/products/${product.slug}`}
                         data-hint="Open full specs and data sheet"
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-[var(--color-border)] bg-white px-4 text-sm font-semibold text-[var(--color-brand-navy)] hover:border-[var(--color-brand-blue)]"
+                        className="inline-flex min-h-11 items-center justify-center rounded-md border border-(--color-border) bg-white px-4 text-sm font-semibold text-(--color-brand-navy) hover:border-(--color-brand-blue)"
                       >
                         View Fact Sheet
                       </Link>
