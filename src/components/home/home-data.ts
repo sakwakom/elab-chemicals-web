@@ -42,7 +42,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     secondaryCtaHref: "/contact?topic=audit",
     visualTag: "CIP / SIP · ISO 22000",
     imageSrc:
-      "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya.webp",
+      "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya-v2.webp",
     imageAlt:
       "Elab Chemicals Ltd industrial hygiene and sanitation program in Kenya",
   },
