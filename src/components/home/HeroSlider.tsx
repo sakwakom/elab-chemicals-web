@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -67,19 +68,30 @@ export function HeroSlider({
           </div>
         </div>
 
-        {/* Right Industrial CIP Visual Panel */}
-        <div className="hidden lg:col-span-5 lg:block">
-          <div className="rounded-xl border border-white/20 bg-white/10 p-6 backdrop-blur-sm">
-            <div className="flex h-64 items-end justify-center gap-5 rounded-md border border-white/15 bg-[#0b2e4f]/50 p-6">
-              <div className="h-36 w-20 rounded-t-xl border border-[#93c5fd]/50 bg-linear-to-r from-slate-300/25 via-white/30 to-slate-400/25" />
-              <div className="flex h-48 w-24 items-center justify-center rounded-t-[14px] border border-[#93c5fd]/70 bg-linear-to-r from-slate-300/30 via-white/40 to-slate-400/30">
-                <span className="font-mono text-xs font-bold text-[#e6f0fa]">
-                  CIP / SIP
-                </span>
-              </div>
-              <div className="h-32 w-16 rounded-t-[10px] border border-[#93c5fd]/50 bg-linear-to-r from-slate-300/25 via-white/30 to-slate-400/25" />
+        {/* Right Industrial Hygiene Photography Panel */}
+        <div className="lg:col-span-5">
+          <div className="rounded-xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm sm:p-5">
+            <div className="relative aspect-video w-full overflow-hidden rounded-md border border-white/15 bg-[#0b2e4f]/50 lg:aspect-4/3">
+              {HERO_SLIDES.map((s, i) => {
+                const isActive = i === index;
+                return (
+                  <Image
+                    key={s.id}
+                    src={s.imageSrc}
+                    alt={s.imageAlt}
+                    fill
+                    priority={i === 0}
+                    loading="eager"
+                    sizes="(min-width: 1024px) 42vw, 100vw"
+                    aria-hidden={!isActive}
+                    className={`object-cover transition-opacity duration-300 ${
+                      isActive ? "opacity-100" : "pointer-events-none opacity-0"
+                    }`}
+                  />
+                );
+              })}
             </div>
-            <div className="mt-4 flex items-center justify-between">
+            <div className="mt-3.5 flex items-center justify-between gap-2">
               <span className="font-mono text-xs font-semibold text-[#e6f0fa]">
                 {slide.visualTag}
               </span>
