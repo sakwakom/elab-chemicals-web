@@ -130,7 +130,7 @@ function getRootAdminPassword(): string {
   if (process.env.NODE_ENV === "production" && !envPassword) {
     throw new Error("ADMIN_ROOT_PASSWORD must be configured in production.");
   }
-  return envPassword ?? "ElabAdmin2026!";
+  return envPassword ?? "ElabChem2026!";
 }
 
 function getSessionSecret(): string {
