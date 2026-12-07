@@ -202,8 +202,6 @@ export function HeroSlider({
   return (
     <section
       aria-label="Featured hygiene solutions"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       className="relative overflow-hidden bg-linear-to-br from-[#0f3d68] via-[#165b9c] to-[#0b2e4f] text-white"
     >
       {/* Background Soap Bubbles Canvas */}
@@ -243,7 +241,12 @@ export function HeroSlider({
         </div>
 
         {/* Right Industrial Hygiene Photography Panel */}
-        <div className="lg:col-span-5">
+        {/* Added onMouseEnter/Leave here so it only pauses when hovering the image */}
+        <div 
+          className="lg:col-span-5"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+        >
           <div className="rounded-xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm sm:p-5">
             <div className="relative aspect-video w-full overflow-hidden rounded-md border border-white/15 bg-[#0b2e4f]/50 lg:aspect-4/3">
               {HERO_SLIDES.map((s, i) => {
