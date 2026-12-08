@@ -12,9 +12,6 @@ import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import type { UnifiedCategory } from "@/features/catalog/taxonomy";
 
-export { AdminNavigationTab } from "./AdminNavigationTab";
-export { AdminSiteTab } from "./AdminSiteTab";
-
 function toSlug(value: string): string {
   return value
     .toLowerCase()
