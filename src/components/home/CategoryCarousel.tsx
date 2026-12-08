@@ -15,6 +15,25 @@ const TONE_BADGE_CLASSES = {
   amber: "bg-[#b45309]/90 text-white",
 } as const;
 
+// Added badge text and images for the new categories so they match the style of the originals
+const CARD_OVERRIDES: Record<string, { imageSrc: string; imageAlt: string; badge: string }> = {
+  "foam-cleaning-cop": {
+    imageSrc: "/images/categories/foam-cleaning-cop-high-cling-detergent-kenya.webp",
+    imageAlt: "Food processing technician cleaning stainless steel equipment with high-cling COP foam detergent",
+    badge: "Adox 19 · Steris",
+  },
+  "drilling-additives": {
+    imageSrc: "/images/categories/industrial-drilling-additives-foamers-polymers-kenya.webp",
+    imageAlt: "Industrial drilling fluid and lubricating emulsion applied during precision metal boring.",
+    badge: "Drill Dex",
+  },
+  "on-site-consultancy": {
+    imageSrc: "/images/categories/on-site-hygiene-audit-chemical-dosing-validation-kenya.webp",
+    imageAlt: "Technical specialist conducting an on-site industrial hygiene audit and chemical dosing validation checklist beside processing equipment",
+    badge: "Hygiene Audits · Dosing",
+  },
+};
+
 interface CategoryCarouselProps {
   categories?: UnifiedCategory[];
 }
@@ -31,7 +50,9 @@ export function CategoryCarousel({ categories }: CategoryCarouselProps) {
 
     return categories.map((cat, idx) => {
       const fallback = defaultsBySlug.get(cat.slug) ?? defaultsBySlug.get(cat.id);
+      const override = CARD_OVERRIDES[cat.slug];
       const tones: Array<ProductCategoryCard["tone"]> = ["blue", "navy", "green", "amber"];
+      
       return {
         id: cat.slug,
         title: cat.name,
@@ -40,9 +61,9 @@ export function CategoryCarousel({ categories }: CategoryCarouselProps) {
           cat.slug === "on-site-consultancy"
             ? "/contact?topic=audit"
             : `/products?category=${cat.slug}`,
-        badge: fallback?.badge ?? cat.division,
-        imageSrc: cat.imageUrl || fallback?.imageSrc || "",
-        imageAlt: cat.imageAlt || fallback?.imageAlt || cat.name,
+        badge: override?.badge || fallback?.badge || cat.division,
+        imageSrc: cat.imageUrl || override?.imageSrc || fallback?.imageSrc || "",
+        imageAlt: cat.imageAlt || override?.imageAlt || fallback?.imageAlt || cat.name,
         tone: fallback?.tone ?? tones[idx % tones.length],
       };
     });
