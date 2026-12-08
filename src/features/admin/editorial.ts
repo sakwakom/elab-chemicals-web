@@ -28,6 +28,7 @@ export interface EditorialArticle {
   id: string;
   title: string;
   slug: string;
+  legacySlugs?: string[];
   excerpt: string;
   heroImageUrl: string;
   categorySlug: string;

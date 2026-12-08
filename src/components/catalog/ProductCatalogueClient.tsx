@@ -14,20 +14,27 @@ import {
   type SurfaceMaterial,
 } from "@/features/catalog/schema";
 import { filterProducts } from "@/features/catalog/search";
+import type { UnifiedCategory } from "@/features/catalog/taxonomy";
 import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
 import { debounce } from "@/lib/debounce";
+import { ProductGallery } from "./ProductGallery";
 
 interface ProductCatalogueClientProps {
   products: ProductFactSheet[];
+  categories?: UnifiedCategory[];
 }
 
-export function ProductCatalogueClient({ products }: ProductCatalogueClientProps) {
+export function ProductCatalogueClient({
+  products,
+  categories,
+}: ProductCatalogueClientProps) {
   const searchParams = useSearchParams();
   const initialCategory = searchParams.get("category") ?? "";
   return (
     <CatalogueInner
       key={initialCategory || "__all__"}
       products={products}
+      categories={categories}
       initialCategory={initialCategory}
     />
   );
@@ -35,9 +42,11 @@ export function ProductCatalogueClient({ products }: ProductCatalogueClientProps
 
 function CatalogueInner({
   products,
+  categories,
   initialCategory,
 }: {
   products: ProductFactSheet[];
+  categories?: UnifiedCategory[];
   initialCategory: string;
 }) {
   const router = useRouter();
@@ -51,9 +60,33 @@ function CatalogueInner({
   const [selectedPack, setSelectedPack] = useState<PackSize | "">("");
   const [cardPackChoices, setCardPackChoices] = useState<Record<string, PackSize>>({});
 
+  const categoryList = useMemo(
+    () =>
+      categories && categories.length > 0
+        ? categories.map((c) => ({ id: c.slug, label: c.name }))
+        : CATEGORY_VALUES,
+    [categories]
+  );
+
   const updateDebouncedQuery = useMemo(
-    () => debounce((next: string) => setDebouncedQuery(next), 250),
-    []
+    () =>
+      debounce((next: string) => {
+        setDebouncedQuery(next);
+        const trimmed = next.trim();
+        if (trimmed.length >= 2) {
+          const count = filterProducts(products, { query: trimmed }).length;
+          fetch("/api/analytics/pageview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "search",
+              query: trimmed,
+              resultsCount: count,
+            }),
+          }).catch(() => {});
+        }
+      }, 300),
+    [products]
   );
 
   useEffect(() => {
@@ -108,7 +141,7 @@ function CatalogueInner({
   );
 
   const activeCategoryLabel =
-    CATEGORY_VALUES.find((c) => c.id === selectedCategory)?.label ?? null;
+    categoryList.find((c) => c.id === selectedCategory)?.label ?? null;
 
   return (
     <div className="bg-(--color-surface) pb-16">
@@ -116,13 +149,13 @@ function CatalogueInner({
         <div className="mx-auto flex max-w-360 flex-col gap-4 px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div>
             <h1 className="text-2xl font-bold text-(--color-text) sm:text-4xl">
-              {activeCategoryLabel
-                ? activeCategoryLabel
-                : (
-                  <>
-                    <CurrentYear /> Chemical Product Catalogue
-                  </>
-                )}
+              {activeCategoryLabel ? (
+                activeCategoryLabel
+              ) : (
+                <>
+                  <CurrentYear /> Chemical Product Catalogue
+                </>
+              )}
             </h1>
             <p className="mt-1 text-sm text-(--color-muted)">
               Showing {filtered.length} of {products.length} standardized formulations ·
@@ -187,7 +220,7 @@ function CatalogueInner({
               >
                 All Categories
               </button>
-              {CATEGORY_VALUES.map((cat) => (
+              {categoryList.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
@@ -304,7 +337,14 @@ function CatalogueInner({
                     style={{ boxShadow: "var(--shadow-sm)" }}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <ProductGallery
+                        images={product.imageUrls ?? []}
+                        altBase={product.imageAlt || product.canonicalName}
+                        code={product.code}
+                        variant="card"
+                      />
+
+                      <div className="mt-3.5 flex items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-(--color-brand-blue)">
                           {product.code}
                         </span>
@@ -313,7 +353,7 @@ function CatalogueInner({
                         </span>
                       </div>
 
-                      <h2 className="mt-3 text-base font-bold text-(--color-text)">
+                      <h2 className="mt-2.5 text-base font-bold text-(--color-text)">
                         {product.canonicalName}
                       </h2>
                       {product.searchAliases.length > 0 && (

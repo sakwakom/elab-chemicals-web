@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { QuoteBasketDrawer } from "@/components/rfq/QuoteBasketDrawer";
+import { PageViewBeacon } from "@/components/ui/PageViewBeacon";
 import type { SiteConfig } from "@/features/admin/auth-store";
 import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
@@ -33,6 +34,7 @@ export function SiteChrome({
 
   return (
     <>
+      <PageViewBeacon />
       <Suspense
         fallback={
           <div className="h-18 border-b border-(--color-border) bg-(--color-bg)" />
@@ -40,6 +42,8 @@ export function SiteChrome({
       >
         <Header
           blogEnabled={blogEnabled}
+          logoUrl={siteConfig?.logoUrl}
+          navMenu={siteConfig?.navMenu}
           menuSpotlights={siteConfig?.menuSpotlights}
           products={products}
           publishedArticles={publishedArticles}
@@ -48,7 +52,11 @@ export function SiteChrome({
       </Suspense>
       <main className="flex-1">{children}</main>
       <Footer siteConfig={siteConfig} />
-      <QuoteBasketDrawer />
+      <QuoteBasketDrawer
+        whatsappNumber={siteConfig?.whatsappNumber}
+        primaryEmail={siteConfig?.primaryEmail}
+        primaryPhone={siteConfig?.primaryPhone}
+      />
     </>
   );
 }

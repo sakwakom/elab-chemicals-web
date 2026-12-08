@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { addIncomingQuote, getSiteConfig } from "@/features/admin/auth-store";
 import { signWebhookPayload } from "@/features/admin/webhooks";
 import { RfqSubmissionSchema } from "@/features/rfq/schema";
-import { addIncomingQuote } from "@/features/admin/auth-store";
 
 export async function POST(request: Request) {
+  const siteConfig = getSiteConfig();
+
   try {
     const body: unknown = await request.json();
     const parsed = RfqSubmissionSchema.safeParse(body);
@@ -38,6 +40,8 @@ export async function POST(request: Request) {
       const eventPayload = JSON.stringify({
         event: "rfq.created",
         rfqRef,
+        destinationEmail: siteConfig.primaryEmail,
+        destinationWhatsapp: siteConfig.whatsappNumber,
         data: parsed.data,
       });
       const signature = signWebhookPayload(
@@ -66,15 +70,14 @@ export async function POST(request: Request) {
       rfqRef,
       emailDelivered,
       message: emailDelivered
-        ? `Quote request ${rfqRef} received. Our Thika sales team will respond shortly.`
-        : `We saved your quote request (#${rfqRef}), but automatic email delivery is delayed. Send it immediately via WhatsApp below or call +254 705 789 408.`,
+        ? `Quote request ${rfqRef} received. Our Thika sales team (${siteConfig.primaryEmail}) will respond shortly.`
+        : `We saved your quote request (#${rfqRef}), but automatic email delivery is delayed. Send it immediately via WhatsApp below or call ${siteConfig.primaryPhone}.`,
     });
   } catch {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          "Something went wrong on our end while saving your quote. Please reach Elab Chemicals directly at info@elabchemicals.com.",
+        error: `Something went wrong on our end while saving your quote. Please reach Elab Chemicals directly at ${siteConfig.primaryEmail}.`,
       },
       { status: 500 }
     );

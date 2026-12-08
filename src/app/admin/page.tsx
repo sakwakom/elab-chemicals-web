@@ -3,10 +3,12 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
+import { PageShellSkeleton } from "@/components/ui/Skeleton";
 import {
   getAdminSession,
   getServerNowMs,
   getSiteConfig,
+  getSiteTrafficMetrics,
   listAdminProducts,
   listAllArticles,
   listArticleViews,
@@ -44,6 +46,8 @@ async function AdminGate() {
       ? allArticles
       : allArticles.filter((a) => a.status === "published");
 
+  const nowMs = getServerNowMs();
+
   return (
     <AdminDashboardClient
       session={session}
@@ -55,20 +59,15 @@ async function AdminGate() {
       initialArticles={visibleArticles}
       initialViews={listArticleViews()}
       initialSiteConfig={getSiteConfig()}
-      initialNowMs={getServerNowMs()}
+      initialTrafficMetrics={getSiteTrafficMetrics(nowMs)}
+      initialNowMs={nowMs}
     />
   );
 }
 
 export default function AdminPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-360 px-6 py-12 text-sm text-(--color-muted)">
-          Checking admin authorization...
-        </div>
-      }
-    >
+    <Suspense fallback={<PageShellSkeleton />}>
       <AdminGate />
     </Suspense>
   );

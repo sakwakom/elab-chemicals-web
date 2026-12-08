@@ -8,7 +8,6 @@ import {
 import { cookies } from "next/headers";
 import { PRODUCTS as SEED_PRODUCTS } from "@/features/catalog/products-data";
 import type { ProductFactSheet } from "@/features/catalog/schema";
-import { UNIFIED_CATEGORIES, type UnifiedCategory } from "@/features/catalog/taxonomy";
 import type { QuoteLineItem } from "@/features/rfq/schema";
 import {
   applyIdempotentSocialPublish,
@@ -20,6 +19,24 @@ import {
   type AdminRole,
   type StaffPermissions,
 } from "./rbac";
+import {
+  DEFAULT_SITE_CONFIG,
+  type BranchLocation,
+  type MegaMenuSpotlightRule,
+  type NavMenuItem,
+  type NavSubItem,
+  type NavSubSubItem,
+  type SiteConfig,
+} from "./site-defaults";
+
+export type {
+  BranchLocation,
+  MegaMenuSpotlightRule,
+  NavMenuItem,
+  NavSubItem,
+  NavSubSubItem,
+  SiteConfig,
+};
 
 export const SESSION_COOKIE = "elab_admin_session";
 
@@ -90,31 +107,29 @@ export interface StoredQuote {
   createdAt: string;
 }
 
-export interface BranchLocation {
-  id: string;
-  name: string;
-  address: string;
-  city: string;
-  phone: string;
-  email: string;
+export interface SitePageviewRecord {
+  path: string;
+  sessionHash: string;
+  viewedAtMs: number;
 }
 
-export interface MegaMenuSpotlightRule {
-  categorySlug: string;
-  type: "product" | "article";
-  targetSlug: string;
+export interface SiteSearchRecord {
+  query: string;
+  resultsCount: number;
+  searchedAtMs: number;
 }
 
-export interface SiteConfig {
-  heroHeadline: string;
-  heroSubheadline: string;
-  aboutStory: string;
-  primaryPhone: string;
-  primaryEmail: string;
-  whatsappNumber: string;
-  branches: BranchLocation[];
-  categories: UnifiedCategory[];
-  menuSpotlights: MegaMenuSpotlightRule[];
+export interface SiteTrafficMetrics {
+  visitors7d: number;
+  visitors30d: number;
+  pageviews7d: number;
+  pageviews30d: number;
+  dailySeries: Array<{ label: string; views: number }>;
+  topPages: Array<{ path: string; views: number }>;
+  topSearches: Array<{ query: string; count: number }>;
+  quoteTotal: number;
+  quoteWhatsapp: number;
+  quoteEmail: number;
 }
 
 export function getServerNowMs(): number {
@@ -146,9 +161,10 @@ const SEED_ARTICLES: EditorialArticle[] = [
     id: "art-1",
     title: "Optimizing Dairy CIP Cycles to Cut Water & Energy Costs by 22%",
     slug: "optimizing-dairy-cip-cycles",
+    legacySlugs: [],
     excerpt:
       "How automated conductivity dosing and Alkatex G titration checks cut thermal rinse loss in East African milk plants.",
-    heroImageUrl: "/images/elab-logo.jpg",
+    heroImageUrl: "/images/categories/dairy-brewery-cip-sip-stainless-tanks-sanitizer.webp",
     categorySlug: "cip-sip-sanitizers",
     tags: ["dairy", "cost-optimization", "stainless-steel"],
     relatedProductSlugs: ["alkatex-g", "supacid-pn", "paraxyl-ls"],
@@ -183,9 +199,10 @@ const SEED_ARTICLES: EditorialArticle[] = [
     id: "art-2",
     title: "Safe Quat vs. Peracetic Acid Terminal Sanitization",
     slug: "quat-vs-paa-sanitization",
+    legacySlugs: [],
     excerpt:
       "Comparing cold-rinse PAA decomposition with surface-active quaternary ammonium sanitizers in beverage and food plants.",
-    heroImageUrl: "/images/elab-logo.jpg",
+    heroImageUrl: "/images/hero/dairy-beverage-cip-sip-sanitizers-kenya.webp",
     categorySlug: "cip-sip-sanitizers",
     tags: ["brewery", "food-safety", "biofilm"],
     relatedProductSlugs: ["paraxyl-ls"],
@@ -212,9 +229,10 @@ const SEED_ARTICLES: EditorialArticle[] = [
     id: "art-3",
     title: "Preventing Boiler Scale & Oxygen Pitting in Steam Plants",
     slug: "preventing-boiler-scale",
+    legacySlugs: [],
     excerpt:
       "Protecting feedwater tanks, boiler tubes, and condensate lines with tailored Boilerguard and Steamguard dosing.",
-    heroImageUrl: "/images/elab-logo.jpg",
+    heroImageUrl: "/images/categories/industrial-boiler-cooling-water-treatment-lab.webp",
     categorySlug: "process-water-treatment",
     tags: ["water-treatment", "scale-removal", "cost-optimization"],
     relatedProductSlugs: ["boilerguard-bg-63", "steamguard-301"],
@@ -248,6 +266,8 @@ const globalStore = globalThis as unknown as {
   __elabProducts2?: ProductFactSheet[];
   __elabArticles2?: EditorialArticle[];
   __elabViews2?: ArticleViewRecord[];
+  __elabPageviews2?: SitePageviewRecord[];
+  __elabSearches2?: SiteSearchRecord[];
   __elabSiteConfig2?: SiteConfig;
   __elabRootProfile2?: { name: string; bio: string; passwordOverride?: string };
 };
@@ -334,32 +354,22 @@ const viewsStore = (globalStore.__elabViews2 ??= [
   { articleId: "art-3", sessionHash: "seed-4", viewedAtMs: Date.UTC(2026, 11, 1) },
 ]);
 
-const siteConfigStore = (globalStore.__elabSiteConfig2 ??= {
-  heroHeadline:
-    "Effective, Economical & Environmentally Friendly Hygiene Solutions",
-  heroSubheadline:
-    "Tailor-made industrial chemicals, CIP/SIP sanitation, and on-site technical programs engineered for food & beverage, hospitality, and healthcare.",
-  aboutStory:
-    "Founded in 1995 and headquartered in Thika, Elab Chemicals Ltd formulates high-performance sanitation and water treatment systems across East Africa.",
-  primaryPhone: "+254 (0) 705 789 408",
-  primaryEmail: "info@elabchemicals.com",
-  whatsappNumber: "254705789408",
-  branches: [
-    {
-      id: "thika-hq",
-      name: "Thika Head Office & Lab",
-      address: "Kenyatta Avenue, Munene Area, P.O. Box 1068 - 01000",
-      city: "Thika, Kenya",
-      phone: "+254 (0) 705 789 408",
-      email: "info@elabchemicals.com",
-    },
-  ],
-  categories: [...UNIFIED_CATEGORIES],
-  menuSpotlights: [
-    { categorySlug: "cip-sip-sanitizers", type: "product", targetSlug: "alkatex-g" },
-    { categorySlug: "foam-cleaning-cop", type: "product", targetSlug: "adox-19" },
-  ],
-});
+const DAY_MS = 24 * 60 * 60 * 1000;
+const pageviewsStore = (globalStore.__elabPageviews2 ??= [
+  { path: "/", sessionHash: "v-1", viewedAtMs: Date.now() - 1 * DAY_MS },
+  { path: "/products", sessionHash: "v-1", viewedAtMs: Date.now() - 1 * DAY_MS },
+  { path: "/products/alkatex-g", sessionHash: "v-2", viewedAtMs: Date.now() - 2 * DAY_MS },
+  { path: "/about", sessionHash: "v-3", viewedAtMs: Date.now() - 3 * DAY_MS },
+  { path: "/products/paraxyl-ls", sessionHash: "v-4", viewedAtMs: Date.now() - 5 * DAY_MS },
+]);
+const searchesStore = (globalStore.__elabSearches2 ??= [
+  { query: "alkatex", resultsCount: 1, searchedAtMs: Date.now() - 1 * DAY_MS },
+  { query: "boiler scale", resultsCount: 2, searchedAtMs: Date.now() - 2 * DAY_MS },
+  { query: "hand sanitizer", resultsCount: 2, searchedAtMs: Date.now() - 4 * DAY_MS },
+]);
+
+const siteConfigStore = (globalStore.__elabSiteConfig2 ??=
+  structuredClone(DEFAULT_SITE_CONFIG));
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -552,7 +562,6 @@ export function createPasswordResetToken(emailInput: string): {
     targetRole = "staff";
   }
 
-  // Invalidate previous unused reset tokens for this account
   for (const existing of passwordResetsStore) {
     if (existing.email === email && !existing.used) {
       existing.used = true;
@@ -566,7 +575,7 @@ export function createPasswordResetToken(emailInput: string): {
     id: randomBytes(8).toString("hex"),
     email,
     tokenHash,
-    expiresAt: Date.now() + 1000 * 60 * 60, // 1 hour
+    expiresAt: Date.now() + 1000 * 60 * 60,
     used: false,
   });
 
@@ -829,6 +838,13 @@ export function upsertAdminProduct(product: ProductFactSheet): ProductFactSheet 
   return product;
 }
 
+export function deleteAdminProduct(slug: string): boolean {
+  const idx = productsStore.findIndex((p) => p.slug === slug);
+  if (idx < 0) return false;
+  productsStore.splice(idx, 1);
+  return true;
+}
+
 export function listAllArticles(): EditorialArticle[] {
   return [...articlesStore];
 }
@@ -837,21 +853,53 @@ export function getArticleBySlug(slug: string): EditorialArticle | undefined {
   return articlesStore.find((a) => a.slug === slug);
 }
 
+export function getArticleBySlugOrLegacy(slug: string): {
+  article: EditorialArticle;
+  isLegacyRedirect: boolean;
+} | undefined {
+  const exact = articlesStore.find((a) => a.slug === slug);
+  if (exact) return { article: exact, isLegacyRedirect: false };
+
+  const legacy = articlesStore.find((a) => a.legacySlugs?.includes(slug));
+  if (legacy) return { article: legacy, isLegacyRedirect: true };
+
+  return undefined;
+}
+
 export function upsertArticle(
   incoming: EditorialArticle
 ): { article: EditorialArticle; shouldBroadcastSocial: boolean } {
   const slugConflict = articlesStore.find(
-    (a) => a.slug === incoming.slug && a.id !== incoming.id
+    (a) =>
+      a.id !== incoming.id &&
+      (a.slug === incoming.slug || a.legacySlugs?.includes(incoming.slug))
   );
   if (slugConflict) {
     throw new Error(`An article with slug "${incoming.slug}" already exists.`);
   }
 
   const idx = articlesStore.findIndex((a) => a.id === incoming.id);
-  const prevStatus = idx >= 0 ? articlesStore[idx].status : null;
+  const existing = idx >= 0 ? articlesStore[idx] : undefined;
+  const prevStatus = existing ? existing.status : null;
+
+  // Preserve previous permalink(s) so shared links never 404 if slug changes
+  const legacySet = new Set<string>([
+    ...(existing?.legacySlugs ?? []),
+    ...(incoming.legacySlugs ?? []),
+  ]);
+  if (existing && existing.slug !== incoming.slug) {
+    legacySet.add(existing.slug);
+  }
+  legacySet.delete(incoming.slug);
+
+  const normalizedIncoming: EditorialArticle = {
+    ...incoming,
+    legacySlugs: Array.from(legacySet),
+  };
+
   const { updated, shouldBroadcastSocial } = applyIdempotentSocialPublish(
     prevStatus,
-    incoming,
+    normalizedIncoming,
     new Date().toISOString()
   );
 
@@ -881,8 +929,92 @@ export function listArticleViews(): ArticleViewRecord[] {
   return [...viewsStore];
 }
 
+export function recordSitePageview(path: string, sessionHash: string): void {
+  const cleanPath = path.startsWith("/") ? path.slice(0, 120) : "/";
+  const nowMs = Date.now();
+  const todayUtc = new Date(nowMs).toISOString().slice(0, 10);
+  const duplicateToday = pageviewsStore.some(
+    (p) =>
+      p.path === cleanPath &&
+      p.sessionHash === sessionHash &&
+      new Date(p.viewedAtMs).toISOString().slice(0, 10) === todayUtc
+  );
+  if (!duplicateToday) {
+    pageviewsStore.push({ path: cleanPath, sessionHash, viewedAtMs: nowMs });
+    if (pageviewsStore.length > 5000) pageviewsStore.shift();
+  }
+}
+
+export function recordSiteSearch(query: string, resultsCount: number): void {
+  const clean = query.trim().toLowerCase().slice(0, 80);
+  if (!clean) return;
+  searchesStore.push({ query: clean, resultsCount, searchedAtMs: Date.now() });
+  if (searchesStore.length > 2000) searchesStore.shift();
+}
+
+export function getSiteTrafficMetrics(nowMs: number): SiteTrafficMetrics {
+  const cutoff7d = nowMs - 7 * DAY_MS;
+  const cutoff30d = nowMs - 30 * DAY_MS;
+
+  const views7d = pageviewsStore.filter(
+    (v) => v.viewedAtMs >= cutoff7d && v.viewedAtMs <= nowMs
+  );
+  const views30d = pageviewsStore.filter(
+    (v) => v.viewedAtMs >= cutoff30d && v.viewedAtMs <= nowMs
+  );
+
+  const visitors7d = new Set(views7d.map((v) => v.sessionHash)).size;
+  const visitors30d = new Set(views30d.map((v) => v.sessionHash)).size;
+
+  const dailySeries: Array<{ label: string; views: number }> = [];
+  for (let d = 13; d >= 0; d--) {
+    const dayStart = nowMs - d * DAY_MS;
+    const isoDay = new Date(dayStart).toISOString().slice(0, 10);
+    const count = views30d.filter(
+      (v) => new Date(v.viewedAtMs).toISOString().slice(0, 10) === isoDay
+    ).length;
+    dailySeries.push({ label: isoDay.slice(5), views: count });
+  }
+
+  const pageCounts = new Map<string, number>();
+  for (const v of views30d) {
+    pageCounts.set(v.path, (pageCounts.get(v.path) ?? 0) + 1);
+  }
+  const topPages = Array.from(pageCounts.entries())
+    .map(([path, views]) => ({ path, views }))
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 5);
+
+  const searchCounts = new Map<string, number>();
+  for (const s of searchesStore) {
+    if (s.searchedAtMs >= cutoff30d) {
+      searchCounts.set(s.query, (searchCounts.get(s.query) ?? 0) + 1);
+    }
+  }
+  const topSearches = Array.from(searchCounts.entries())
+    .map(([query, count]) => ({ query, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  return {
+    visitors7d,
+    visitors30d,
+    pageviews7d: views7d.length,
+    pageviews30d: views30d.length,
+    dailySeries,
+    topPages,
+    topSearches,
+    quoteTotal: quotesStore.length,
+    quoteWhatsapp: quotesStore.filter((q) => q.channel === "whatsapp").length,
+    quoteEmail: quotesStore.filter((q) => q.channel === "email").length,
+  };
+}
+
 export function getSiteConfig(): SiteConfig {
-  return structuredClone(siteConfigStore);
+  return {
+    ...structuredClone(DEFAULT_SITE_CONFIG),
+    ...structuredClone(siteConfigStore),
+  };
 }
 
 export function updateSiteConfig(patch: Partial<SiteConfig>): SiteConfig {

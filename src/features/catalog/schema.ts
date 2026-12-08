@@ -64,6 +64,8 @@ export const ProductFactSheetSchema = z.object({
   packSizes: z.array(z.enum(PACK_SIZE_VALUES)),
   ppeSummary: z.string(),
   storageNote: z.string(),
+  imageUrls: z.array(z.string()).optional(),
+  imageAlt: z.string().optional(),
   sdsUrl: z.string().nullable(),
   tdsPdfUrl: z.string().nullable().optional(),
   productSpecs: z

@@ -5,6 +5,8 @@ export interface UnifiedCategory {
   group: "HYGIENE & KITCHEN" | "INDUSTRIAL & SPECIALTY";
   division: string;
   description: string;
+  imageUrl?: string;
+  imageAlt?: string;
 }
 
 export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
@@ -15,6 +17,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "HYGIENE & KITCHEN",
     division: "A] Personal Hygiene & House-keeping",
     description: "Hand soaps, rubs & sanitizers",
+    imageUrl:
+      "/images/categories/antibacterial-hand-soap-sanitizer-personal-hygiene.webp",
+    imageAlt: "Hygienic antibacterial hand sanitizer and liquid soap dispenser",
   },
   {
     id: "warewashing",
@@ -23,6 +28,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "HYGIENE & KITCHEN",
     division: "A] Personal Hygiene & House-keeping",
     description: "Dishwash detergents & rinse aids",
+    imageUrl:
+      "/images/categories/commercial-kitchen-warewashing-detergent-kenya.webp",
+    imageAlt: "Commercial kitchen warewashing and glassware sanitation",
   },
   {
     id: "housekeeping",
@@ -31,6 +39,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "HYGIENE & KITCHEN",
     division: "A] Personal Hygiene & House-keeping",
     description: "Floor, glass & multi-surface care",
+    imageUrl:
+      "/images/categories/commercial-floor-carpet-housekeeping-cleaner.webp",
+    imageAlt: "Commercial floor and carpet housekeeping cleaning equipment",
   },
   {
     id: "commercial-laundry",
@@ -39,6 +50,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "HYGIENE & KITCHEN",
     division: "F] Laundry",
     description: "Destainers, builders & softeners",
+    imageUrl:
+      "/images/categories/commercial-hospitality-laundry-detergents.webp",
+    imageAlt: "Commercial front-loading hospitality and hospital laundry washers",
   },
   {
     id: "cip-sip-sanitizers",
@@ -47,6 +61,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "INDUSTRIAL & SPECIALTY",
     division: "B] Cleaning-In-Place & Sterilization-In-Place",
     description: "Alkaline, acid & PAA line cleaners",
+    imageUrl:
+      "/images/categories/dairy-brewery-cip-sip-stainless-tanks-sanitizer.webp",
+    imageAlt: "Stainless steel dairy and brewery CIP processing tanks",
   },
   {
     id: "foam-cleaning-cop",
@@ -63,6 +80,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "INDUSTRIAL & SPECIALTY",
     division: "C] Conveyor Lubricants",
     description: "Soap & silicone-free chain lubes",
+    imageUrl:
+      "/images/categories/food-grade-conveyor-chain-lubricants-kenya.webp",
+    imageAlt: "Industrial conveyor chain lubrication application",
   },
   {
     id: "process-water-treatment",
@@ -71,6 +91,9 @@ export const UNIFIED_CATEGORIES: UnifiedCategory[] = [
     group: "INDUSTRIAL & SPECIALTY",
     division: "G] Process Water Treatment Products",
     description: "Boilers, steam & cooling towers",
+    imageUrl:
+      "/images/categories/industrial-boiler-cooling-water-treatment-lab.webp",
+    imageAlt: "Laboratory feedwater testing beaker and titration station",
   },
   {
     id: "drilling-additives",

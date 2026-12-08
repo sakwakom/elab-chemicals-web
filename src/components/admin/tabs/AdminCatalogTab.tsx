@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, Plus, Save, Trash2 } from "lucide-react";
+import {
+  AssetPickerField,
+  MultiImagePickerField,
+} from "@/components/admin/AssetPickerField";
 import {
   PACK_SIZE_VALUES,
   SURFACE_VALUES,
@@ -47,6 +51,8 @@ function createEmptyProduct(categories: UnifiedCategory[]): ProductFactSheet {
     packSizes: ["5Ltrs", "20Ltrs"],
     ppeSummary: "",
     storageNote: "",
+    imageUrls: [],
+    imageAlt: "",
     sdsUrl: null,
     tdsPdfUrl: null,
   };
@@ -71,15 +77,19 @@ export function AdminCatalogTab({
     (products[0]?.keyBenefits ?? [""]).join("\n")
   );
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
 
+  const isExistingProduct = products.some((p) => p.slug === editing.slug && editing.slug);
+
   const selectProduct = (product: ProductFactSheet) => {
-    setEditing({ ...product });
+    setEditing({ ...product, imageUrls: [...(product.imageUrls ?? [])] });
     setAliasesInput(product.searchAliases.join(", "));
     setAvoidInput(product.avoidSurfaces.join(", "));
     setBenefitsInput(product.keyBenefits.join("\n"));
+    setConfirmDelete(false);
     setMessage(null);
   };
 
@@ -130,6 +140,9 @@ export function AdminCatalogTab({
       applications: editing.applications.filter(
         (a) => a.area.trim() || a.targetSoilOrPurpose.trim() || a.method.trim()
       ),
+      imageUrls: (editing.imageUrls ?? []).map((u) => u.trim()).filter(Boolean),
+      sdsUrl: editing.sdsUrl?.trim() || null,
+      tdsPdfUrl: editing.tdsPdfUrl?.trim() || null,
     };
 
     if (!payload.canonicalName.trim() || !payload.code.trim() || !payload.slug) {
@@ -165,25 +178,57 @@ export function AdminCatalogTab({
     }
   };
 
+  const handleDeleteProduct = async () => {
+    if (!isExistingProduct || saving) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: editing.slug }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        products?: ProductFactSheet[];
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setMessage({ type: "err", text: json.error ?? "Unable to delete product." });
+        return;
+      }
+      const nextList = json.products ?? [];
+      onProductsUpdated(nextList);
+      selectProduct(nextList[0] ?? createEmptyProduct(categories));
+      setMessage({ type: "ok", text: "Product deleted from catalog." });
+      await onActivityRefresh();
+    } catch {
+      setMessage({ type: "err", text: "Network error deleting product." });
+    } finally {
+      setSaving(false);
+      setConfirmDelete(false);
+    }
+  };
+
   return (
     <div className="grid gap-6 xl:grid-cols-12">
-      <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-5 xl:col-span-4">
+      <div className="rounded-xl border border-(--color-border) bg-white p-5 xl:col-span-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[var(--color-text)]">
+          <h2 className="text-base font-bold text-(--color-text)">
             Catalog Products ({products.length})
           </h2>
           <button
             type="button"
             onClick={startNew}
             data-hint="Create a new product entry"
-            className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] bg-[var(--color-primary)] px-3 text-xs font-bold text-white"
+            className="inline-flex min-h-9 items-center gap-1 rounded-[6px] bg-(--color-primary) px-3 text-xs font-bold text-white"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             New
           </button>
         </div>
 
-        <ul className="mt-4 max-h-[600px] space-y-1.5 overflow-y-auto">
+        <ul className="mt-4 max-h-[680px] space-y-1.5 overflow-y-auto">
           {products.map((prod) => (
             <li key={prod.slug}>
               <button
@@ -192,12 +237,19 @@ export function AdminCatalogTab({
                 data-hint="Edit product details"
                 className={`flex w-full items-center justify-between rounded-[6px] border px-3 py-2 text-left text-xs ${
                   prod.slug === editing.slug
-                    ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] font-bold text-[var(--color-brand-navy)]"
-                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]"
+                    ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) font-bold text-(--color-brand-navy)"
+                    : "border-(--color-border) bg-(--color-surface) text-(--color-text)"
                 }`}
               >
                 <span className="truncate">{prod.canonicalName}</span>
-                <span className="ml-2 shrink-0 font-mono text-[11px]">{prod.code}</span>
+                <span className="ml-2 flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
+                  {(prod.imageUrls?.length ?? 0) > 0 && (
+                    <span className="rounded bg-emerald-100 px-1 text-[10px] text-(--color-eco)">
+                      {prod.imageUrls?.length}img
+                    </span>
+                  )}
+                  {prod.code}
+                </span>
               </button>
             </li>
           ))}
@@ -206,20 +258,20 @@ export function AdminCatalogTab({
 
       <form
         onSubmit={handleSave}
-        className="space-y-4 rounded-[12px] border border-[var(--color-border)] bg-white p-6 xl:col-span-8"
+        className="space-y-4 rounded-xl border border-(--color-border) bg-white p-6 xl:col-span-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[var(--color-text)]">
+          <h2 className="text-base font-bold text-(--color-text)">
             {editing.canonicalName ? `Editing: ${editing.canonicalName}` : "New Chemical Product"}
           </h2>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-brand-navy)]">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-(--color-brand-navy)">
             <input
               type="checkbox"
               checked={Boolean(editing.featuredForMenu)}
               onChange={(e) =>
                 setEditing((p) => ({ ...p, featuredForMenu: e.target.checked }))
               }
-              className="h-4 w-4 accent-[var(--color-brand-blue)]"
+              className="h-4 w-4 accent-(--color-brand-blue)"
             />
             Featured for Mega Menu
           </label>
@@ -232,7 +284,7 @@ export function AdminCatalogTab({
             placeholder="Canonical Name *"
             value={editing.canonicalName}
             onChange={(e) => setEditing((p) => ({ ...p, canonicalName: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           />
           <input
             type="text"
@@ -240,14 +292,14 @@ export function AdminCatalogTab({
             placeholder="SKU Code *"
             value={editing.code}
             onChange={(e) => setEditing((p) => ({ ...p, code: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 font-mono text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 font-mono text-sm"
           />
           <input
             type="text"
             placeholder="Slug (auto if blank)"
             value={editing.slug}
             onChange={(e) => setEditing((p) => ({ ...p, slug: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 font-mono text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 font-mono text-sm"
           />
         </div>
 
@@ -255,7 +307,7 @@ export function AdminCatalogTab({
           <select
             value={editing.categoryId}
             onChange={(e) => setEditing((p) => ({ ...p, categoryId: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           >
             {categories.map((c) => (
               <option key={c.slug} value={c.slug}>
@@ -271,7 +323,7 @@ export function AdminCatalogTab({
                 applicationMode: e.target.value as ProductFactSheet["applicationMode"],
               }))
             }
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           >
             <option value="Concentrate (On-Site Dosing Validation)">
               Concentrate (On-Site Dosing Validation)
@@ -292,14 +344,14 @@ export function AdminCatalogTab({
             placeholder="Active Chemistry *"
             value={editing.activeChemistry}
             onChange={(e) => setEditing((p) => ({ ...p, activeChemistry: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           />
           <input
             type="text"
             placeholder="Aliases (comma separated)"
             value={aliasesInput}
             onChange={(e) => setAliasesInput(e.target.value)}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           />
         </div>
 
@@ -309,11 +361,50 @@ export function AdminCatalogTab({
           placeholder="Short Summary *"
           value={editing.shortSummary}
           onChange={(e) => setEditing((p) => ({ ...p, shortSummary: e.target.value }))}
-          className="w-full rounded-[6px] border border-[var(--color-border)] px-3 py-2 text-sm"
+          className="w-full rounded-[6px] border border-(--color-border) px-3 py-2 text-sm"
         />
 
+        {/* Multi-Image Scrollable Gallery Manager */}
+        <MultiImagePickerField
+          label="Product Photos (Scrollable Gallery)"
+          urls={editing.imageUrls ?? []}
+          folder="products"
+          onChange={(nextUrls) => setEditing((p) => ({ ...p, imageUrls: nextUrls }))}
+        />
+
+        <input
+          type="text"
+          placeholder="Product Image Alt Description (optional)"
+          value={editing.imageAlt ?? ""}
+          onChange={(e) => setEditing((p) => ({ ...p, imageAlt: e.target.value }))}
+          className="min-h-10 w-full rounded-[6px] border border-(--color-border) px-3 text-sm"
+        />
+
+        {/* Official SDS & TDS PDF Upload / Edit / Clear */}
+        <div className="space-y-3 rounded-lg border border-(--color-border) bg-(--color-surface) p-4">
+          <p className="text-xs font-bold text-(--color-brand-navy) uppercase">
+            Product Datasheets (PDF)
+          </p>
+          <AssetPickerField
+            label="Safety Data Sheet (SDS PDF)"
+            kind="pdf"
+            folder="sds"
+            value={editing.sdsUrl ?? ""}
+            helperText="Max 10 MB PDF"
+            onChange={(next) => setEditing((p) => ({ ...p, sdsUrl: next || null }))}
+          />
+          <AssetPickerField
+            label="Technical Data Sheet (TDS PDF)"
+            kind="pdf"
+            folder="tds"
+            value={editing.tdsPdfUrl ?? ""}
+            helperText="Max 10 MB PDF"
+            onChange={(next) => setEditing((p) => ({ ...p, tdsPdfUrl: next || null }))}
+          />
+        </div>
+
         <div>
-          <p className="text-xs font-semibold text-[var(--color-muted)]">Pack Sizes</p>
+          <p className="text-xs font-semibold text-(--color-muted)">Pack Sizes</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {PACK_SIZE_VALUES.map((pack) => (
               <button
@@ -323,8 +414,8 @@ export function AdminCatalogTab({
                 data-hint="Toggle pack size availability"
                 className={`rounded border px-2.5 py-1 font-mono text-xs ${
                   editing.packSizes.includes(pack)
-                    ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] font-bold text-[var(--color-brand-navy)]"
-                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)]"
+                    ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) font-bold text-(--color-brand-navy)"
+                    : "border-(--color-border) bg-(--color-surface) text-(--color-muted)"
                 }`}
               >
                 {pack}
@@ -334,7 +425,7 @@ export function AdminCatalogTab({
         </div>
 
         <div>
-          <p className="text-xs font-semibold text-[var(--color-muted)]">Safe Surfaces</p>
+          <p className="text-xs font-semibold text-(--color-muted)">Safe Surfaces</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {SURFACE_VALUES.map((surface) => (
               <button
@@ -344,8 +435,8 @@ export function AdminCatalogTab({
                 data-hint="Toggle surface compatibility"
                 className={`rounded border px-2.5 py-1 text-xs ${
                   editing.safeSurfaces.includes(surface)
-                    ? "border-[var(--color-eco)] bg-emerald-50 font-semibold text-[var(--color-eco)]"
-                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)]"
+                    ? "border-(--color-eco) bg-emerald-50 font-semibold text-(--color-eco)"
+                    : "border-(--color-border) bg-(--color-surface) text-(--color-muted)"
                 }`}
               >
                 {surface}
@@ -360,7 +451,7 @@ export function AdminCatalogTab({
             placeholder="Key Benefits (one per line)"
             value={benefitsInput}
             onChange={(e) => setBenefitsInput(e.target.value)}
-            className="w-full rounded-[6px] border border-[var(--color-border)] px-3 py-2 text-sm"
+            className="w-full rounded-[6px] border border-(--color-border) px-3 py-2 text-sm"
           />
           <div className="space-y-2">
             <input
@@ -368,7 +459,7 @@ export function AdminCatalogTab({
               placeholder="Avoid Surfaces (comma separated)"
               value={avoidInput}
               onChange={(e) => setAvoidInput(e.target.value)}
-              className="min-h-[40px] w-full rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+              className="min-h-10 w-full rounded-[6px] border border-(--color-border) px-3 text-sm"
             />
             <div className="flex flex-wrap gap-1">
               {UNIFIED_TAGS.map((tag) => {
@@ -388,8 +479,8 @@ export function AdminCatalogTab({
                     data-hint="Toggle product tag"
                     className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                       active
-                        ? "bg-[var(--color-brand-blue)] text-white"
-                        : "bg-[var(--color-surface-alt)] text-[var(--color-muted)]"
+                        ? "bg-(--color-brand-blue) text-white"
+                        : "bg-(--color-surface-alt) text-(--color-muted)"
                     }`}
                   >
                     #{tag}
@@ -407,7 +498,7 @@ export function AdminCatalogTab({
             placeholder="PPE Summary *"
             value={editing.ppeSummary}
             onChange={(e) => setEditing((p) => ({ ...p, ppeSummary: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           />
           <input
             type="text"
@@ -415,7 +506,7 @@ export function AdminCatalogTab({
             placeholder="Storage Note *"
             value={editing.storageNote}
             onChange={(e) => setEditing((p) => ({ ...p, storageNote: e.target.value }))}
-            className="min-h-[40px] rounded-[6px] border border-[var(--color-border)] px-3 text-sm"
+            className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-sm"
           />
         </div>
 
@@ -423,8 +514,8 @@ export function AdminCatalogTab({
           <div
             className={`flex items-center gap-2 rounded-[6px] p-3 text-xs font-semibold ${
               message.type === "ok"
-                ? "bg-emerald-50 text-[var(--color-eco)]"
-                : "bg-red-50 text-[var(--color-primary)]"
+                ? "bg-emerald-50 text-(--color-eco)"
+                : "bg-red-50 text-(--color-primary)"
             }`}
           >
             {message.type === "ok" ? (
@@ -436,15 +527,53 @@ export function AdminCatalogTab({
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={saving}
-          data-hint="Save product to Elab catalog"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[var(--color-primary)] px-6 text-sm font-bold text-white disabled:opacity-50"
-        >
-          <Save className="h-4 w-4" aria-hidden="true" />
-          {saving ? "Saving..." : "Save Product"}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button
+            type="submit"
+            disabled={saving}
+            data-hint="Save product to Elab catalog"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-(--color-primary) px-6 text-sm font-bold text-white disabled:opacity-50"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {saving ? "Saving..." : "Save Product"}
+          </button>
+
+          {isExistingProduct && (
+            <div className="flex items-center gap-2">
+              {confirmDelete ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleDeleteProduct}
+                    data-hint="Permanently remove this product"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-(--color-primary) px-4 text-xs font-bold text-white"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="min-h-11 rounded-[6px] border border-(--color-border) px-3 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  data-hint="Delete product from catalog"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-red-200 bg-white px-4 text-xs font-bold text-(--color-primary) hover:bg-red-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete Product
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </form>
     </div>
   );

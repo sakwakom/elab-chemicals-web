@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { ArrowRight, Calendar } from "lucide-react";
+import { PageShellSkeleton } from "@/components/ui/Skeleton";
 import { getSiteConfig, listAllArticles } from "@/features/admin/auth-store";
 
 const MONTHS = [
@@ -29,6 +32,7 @@ function formatDate(iso: string | null): string {
 }
 
 async function BlogIndexContent() {
+  await connection();
   const cookieStore = await cookies();
   const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
   if (!blogEnabled) {
@@ -81,33 +85,49 @@ async function BlogIndexContent() {
               return (
                 <article
                   key={post.id}
-                  className="flex flex-col justify-between rounded-xl border border-(--color-border) bg-white p-6"
+                  className="flex flex-col justify-between overflow-hidden rounded-xl border border-(--color-border) bg-white"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-(--color-eco) uppercase">
-                        {post.isFeatured ? `FEATURED · ${catName}` : catName}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-(--color-muted)">
-                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatDate(post.publishedAt)}
-                      </span>
+                    {post.heroImageUrl && (
+                      <div className="relative h-44 w-full bg-(--color-surface-alt)">
+                        <Image
+                          src={post.heroImageUrl}
+                          alt={post.title}
+                          fill
+                          unoptimized={post.heroImageUrl.startsWith("https://")}
+                          sizes="(min-width: 768px) 33vw, 100vw"
+                          className="object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="p-6">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-(--color-eco) uppercase">
+                          {post.isFeatured ? `FEATURED · ${catName}` : catName}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-(--color-muted)">
+                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                          {formatDate(post.publishedAt)}
+                        </span>
+                      </div>
+                      <h2 className="mt-2.5 text-base font-bold text-(--color-text)">
+                        {post.title}
+                      </h2>
+                      <p className="mt-2 text-sm text-(--color-muted)">
+                        {post.excerpt}
+                      </p>
                     </div>
-                    <h2 className="mt-2.5 text-base font-bold text-(--color-text)">
-                      {post.title}
-                    </h2>
-                    <p className="mt-2 text-sm text-(--color-muted)">
-                      {post.excerpt}
-                    </p>
                   </div>
-                  <Link
-                    href={`/news/${post.slug}`}
-                    data-hint="Read full technical guide"
-                    className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-(--color-brand-blue) hover:text-(--color-primary)"
-                  >
-                    Read Guide
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
+                  <div className="px-6 pb-6">
+                    <Link
+                      href={`/news/${post.slug}`}
+                      data-hint="Read full technical guide"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-(--color-brand-blue) hover:text-(--color-primary)"
+                    >
+                      Read Guide
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </article>
               );
             })}
@@ -120,13 +140,7 @@ async function BlogIndexContent() {
 
 export default function BlogIndexPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-360 px-6 py-12 text-sm text-(--color-muted)">
-          Loading technical articles...
-        </div>
-      }
-    >
+    <Suspense fallback={<PageShellSkeleton />}>
       <BlogIndexContent />
     </Suspense>
   );

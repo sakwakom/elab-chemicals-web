@@ -52,8 +52,10 @@ export type RfqSubmission = z.infer<typeof RfqSubmissionSchema>;
 
 export function buildWhatsAppQuoteUrl(
   rfqRef: string,
-  submission: RfqSubmission
+  submission: RfqSubmission,
+  whatsappNumber = "254705789408"
 ): string {
+  const digits = whatsappNumber.replace(/\D/g, "") || "254705789408";
   const lines = [
     `*ELAB CHEMICALS QUOTE REQUEST (${rfqRef})*`,
     `Facility: ${submission.companyName}`,
@@ -70,5 +72,5 @@ export function buildWhatsAppQuoteUrl(
     ),
   ].filter(Boolean);
 
-  return `https://wa.me/254705789408?text=${encodeURIComponent(lines.join("\n"))}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join("\n"))}`;
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import type { SiteConfig } from "@/features/admin/auth-store";
+import { extractGoogleMapEmbedUrl } from "@/features/media/validation";
 import { BrandLogo } from "../ui/BrandLogo";
 import { CurrentYear } from "@/components/ui/CurrentYear";
 
@@ -24,15 +25,24 @@ export function Footer({ siteConfig }: FooterProps) {
             city: "Thika, Kenya",
             phone: primaryPhone,
             email: primaryEmail,
+            googleMapEmbedUrl: "",
           },
         ];
+
+  const mappedBranch = branches.find((b) =>
+    Boolean(b.googleMapEmbedUrl && extractGoogleMapEmbedUrl(b.googleMapEmbedUrl))
+  );
+  const safeMapUrl = mappedBranch?.googleMapEmbedUrl
+    ? extractGoogleMapEmbedUrl(mappedBranch.googleMapEmbedUrl)
+    : null;
+  const primaryBranch = mappedBranch ?? branches[0];
 
   return (
     <footer className="no-print bg-(--color-brand-navy) text-white">
       <div className="mx-auto grid max-w-360 gap-8 px-6 py-12 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
         {/* Column 1: Brand */}
         <div>
-          <BrandLogo variant="dark" />
+          <BrandLogo variant="dark" logoUrl={siteConfig?.logoUrl} />
           <p className="mt-4 text-sm text-[#e6f0fa]">
             Effective, Economical &amp; Environmentally Friendly industrial hygiene,
             CIP/SIP sanitation, and process water treatment solutions.
@@ -138,34 +148,57 @@ export function Footer({ siteConfig }: FooterProps) {
           </ul>
         </div>
 
-        {/* Column 4: Beaming Thika Map */}
+        {/* Column 4: Live Embedded Google Map + Animated Beaming Pin */}
         <div>
           <h3 className="text-sm font-bold tracking-wider uppercase">
-            Find Us in Thika
+            Find Us in {primaryBranch?.city?.split(",")[0] || "Thika"}
           </h3>
-          <a
-            href="https://maps.google.com/?q=Elab+Chemicals+Ltd+Thika+Kenya"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-hint="Open Elab Thika location map"
-            className="relative mt-4 flex h-36 items-center justify-center overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#e6f0fa] text-(--color-brand-navy) transition-opacity hover:opacity-95"
-          >
-            <div
-              className="absolute inset-0 opacity-35"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
-                backgroundSize: "32px 32px",
-              }}
-            />
-            <span className="relative flex items-center gap-2 rounded-md bg-(--color-brand-navy) px-3 py-1.5 text-xs font-semibold text-white shadow">
-              <span className="relative flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-80" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#c81e2b]" />
+
+          {safeMapUrl ? (
+            <div className="relative mt-4 h-44 overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#0b2e4f]">
+              <iframe
+                src={safeMapUrl}
+                title={`${primaryBranch?.name ?? "Elab Chemicals"} Google Map`}
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+              <div className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-md bg-(--color-brand-navy)/95 px-2.5 py-1 text-[11px] font-semibold text-white shadow">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-85" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#c81e2b]" />
+                </span>
+                <span>{primaryBranch?.name ?? "Thika Head Office"}</span>
+              </div>
+            </div>
+          ) : (
+            <a
+              href={`https://maps.google.com/?q=${encodeURIComponent(
+                `${primaryBranch?.name ?? "Elab Chemicals Ltd"} ${primaryBranch?.address ?? "Thika Kenya"}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-hint="Open Elab location map"
+              className="relative mt-4 flex h-40 items-center justify-center overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#e6f0fa] text-(--color-brand-navy) transition-opacity hover:opacity-95"
+            >
+              <div
+                className="absolute inset-0 opacity-35"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
+                  backgroundSize: "32px 32px",
+                }}
+              />
+              <span className="relative flex items-center gap-2 rounded-md bg-(--color-brand-navy) px-3 py-1.5 text-xs font-semibold text-white shadow">
+                <span className="relative flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-80" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-[#c81e2b]" />
+                </span>
+                {primaryBranch?.city || "Thika · Munene Area"} (Open Map)
               </span>
-              Thika · Munene Area (Open Map)
-            </span>
-          </a>
+            </a>
+          )}
         </div>
       </div>
     </footer>

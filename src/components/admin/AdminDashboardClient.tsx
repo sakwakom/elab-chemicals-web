@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Activity,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   ClipboardList,
@@ -14,6 +15,7 @@ import {
   LogOut,
   Package,
   RefreshCw,
+  Search,
   Shield,
   UserCog,
   Users,
@@ -21,6 +23,7 @@ import {
 import type {
   AdminSession,
   SiteConfig,
+  SiteTrafficMetrics,
   StoredQuote,
   TeamMemberRecord,
   UserActivityEntry,
@@ -33,8 +36,8 @@ import {
   type EditorialArticle,
 } from "@/features/admin/editorial";
 import { hasCapability, type RbacActor } from "@/features/admin/rbac";
+import { DEFAULT_SITE_CONFIG } from "@/features/admin/site-defaults";
 import type { ProductFactSheet } from "@/features/catalog/schema";
-import { UNIFIED_CATEGORIES } from "@/features/catalog/taxonomy";
 import { AdminCatalogTab } from "./tabs/AdminCatalogTab";
 import { AdminEditorialTab } from "./tabs/AdminEditorialTab";
 import { AdminQuotesTab } from "./tabs/AdminQuotesTab";
@@ -61,21 +64,21 @@ interface AdminDashboardClientProps {
   initialArticles?: EditorialArticle[];
   initialViews?: ArticleViewRecord[];
   initialSiteConfig?: SiteConfig;
+  initialTrafficMetrics?: SiteTrafficMetrics;
   initialNowMs?: number;
 }
 
-const DEFAULT_SITE_CONFIG: SiteConfig = {
-  heroHeadline: "Effective, Economical & Environmentally Friendly Hygiene Solutions",
-  heroSubheadline:
-    "Tailor-made industrial chemicals, CIP/SIP sanitation, and on-site technical programs.",
-  aboutStory:
-    "Serving food processors, hospitality, healthcare, and institutions across East Africa since 1995.",
-  primaryPhone: "+254 (0) 705 789 408",
-  primaryEmail: "info@elabchemicals.com",
-  whatsappNumber: "254705789408",
-  branches: [],
-  categories: [...UNIFIED_CATEGORIES],
-  menuSpotlights: [],
+const FALLBACK_METRICS: SiteTrafficMetrics = {
+  visitors7d: 0,
+  visitors30d: 0,
+  pageviews7d: 0,
+  pageviews30d: 0,
+  dailySeries: [],
+  topPages: [],
+  topSearches: [],
+  quoteTotal: 0,
+  quoteWhatsapp: 0,
+  quoteEmail: 0,
 };
 
 export function AdminDashboardClient({
@@ -88,6 +91,7 @@ export function AdminDashboardClient({
   initialArticles = [],
   initialViews = [],
   initialSiteConfig = DEFAULT_SITE_CONFIG,
+  initialTrafficMetrics = FALLBACK_METRICS,
   initialNowMs = 0,
 }: AdminDashboardClientProps) {
   const router = useRouter();
@@ -113,6 +117,7 @@ export function AdminDashboardClient({
   const [quotes, setQuotes] = useState<StoredQuote[]>(initialQuotes);
   const [articles, setArticles] = useState<EditorialArticle[]>(initialArticles);
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(initialSiteConfig);
+  const [traffic, setTraffic] = useState<SiteTrafficMetrics>(initialTrafficMetrics);
   const [displayName, setDisplayName] = useState(session.name);
   const [displayBio, setDisplayBio] = useState(session.bio ?? "");
   const [actorFilter, setActorFilter] = useState("ALL");
@@ -152,6 +157,11 @@ export function AdminDashboardClient({
     [quotes]
   );
 
+  const maxDailyViews = useMemo(
+    () => Math.max(1, ...traffic.dailySeries.map((d) => d.views)),
+    [traffic.dailySeries]
+  );
+
   const actionCountsByUser = useMemo(() => {
     const map = new Map<string, { email: string; name: string; count: number }>();
     for (const act of activities) {
@@ -168,14 +178,24 @@ export function AdminDashboardClient({
   }, [activities, actorFilter]);
 
   const refreshActivityAndTeam = async () => {
-    const res = await fetch("/api/admin/activity");
-    if (res.ok) {
-      const json = (await res.json()) as {
+    const [actRes, trafficRes] = await Promise.all([
+      fetch("/api/admin/activity"),
+      fetch("/api/analytics/pageview"),
+    ]);
+    if (actRes.ok) {
+      const json = (await actRes.json()) as {
         activities: UserActivityEntry[];
         team: TeamMemberRecord[];
       };
       setActivities(json.activities);
       setTeam(json.team);
+    }
+    if (trafficRes.ok) {
+      const tJson = (await trafficRes.json()) as {
+        ok: boolean;
+        metrics?: SiteTrafficMetrics;
+      };
+      if (tJson.ok && tJson.metrics) setTraffic(tJson.metrics);
     }
   };
 
@@ -277,7 +297,7 @@ export function AdminDashboardClient({
       label: "Site & Branches",
       icon: <Globe className="h-4 w-4" aria-hidden="true" />,
       visible: isSuperAdmin,
-      hint: "Manage hero, contacts and branches",
+      hint: "Manage hero, images, contacts and maps",
     },
     {
       key: "team",
@@ -297,13 +317,13 @@ export function AdminDashboardClient({
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--color-surface)]">
-      <div className="mx-auto grid max-w-[1440px] lg:grid-cols-12">
-        <aside className="flex flex-col justify-between bg-[var(--color-brand-navy)] p-6 text-white lg:min-h-screen lg:col-span-3">
+    <div className="min-h-screen bg-(--color-surface)">
+      <div className="mx-auto grid max-w-360 lg:grid-cols-12">
+        <aside className="flex flex-col justify-between bg-(--color-brand-navy) p-6 text-white lg:min-h-screen lg:col-span-3">
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-base font-extrabold tracking-wide">ELAB ADMIN</span>
-              <span className="rounded bg-[var(--color-eco)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase">
+              <span className="rounded bg-(--color-eco) px-2 py-0.5 font-mono text-[11px] font-bold uppercase">
                 {session.role}
               </span>
             </div>
@@ -322,7 +342,7 @@ export function AdminDashboardClient({
                     type="button"
                     onClick={() => setActiveTab(tab.key)}
                     data-hint={tab.hint}
-                    className={`flex min-h-[42px] w-full items-center justify-between rounded-[6px] px-3 py-2 text-left text-sm transition-colors ${
+                    className={`flex min-h-10 w-full items-center justify-between rounded-[6px] px-3 py-2 text-left text-sm transition-colors ${
                       activeTab === tab.key
                         ? "bg-[#165b9c] font-bold text-white"
                         : "text-[#e6f0fa] hover:bg-white/10"
@@ -346,7 +366,7 @@ export function AdminDashboardClient({
             <Link
               href="/"
               data-hint="Open public Elab Chemicals website"
-              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[6px] border border-white/20 text-xs font-semibold text-[#e6f0fa] hover:bg-white/10"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[6px] border border-white/20 text-xs font-semibold text-[#e6f0fa] hover:bg-white/10"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               View Public Site
@@ -355,7 +375,7 @@ export function AdminDashboardClient({
               type="button"
               onClick={handleLogout}
               data-hint="Sign out of Elab Admin console"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-white/30 bg-white/10 text-sm font-semibold text-white hover:bg-white/20"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[6px] border border-white/30 bg-white/10 text-sm font-semibold text-white hover:bg-white/20"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Sign Out
@@ -366,15 +386,15 @@ export function AdminDashboardClient({
         <div className="space-y-6 p-6 lg:col-span-9 lg:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-extrabold text-[var(--color-text)]">
+              <h1 className="text-2xl font-extrabold text-(--color-text)">
                 {sidebarTabs.find((t) => t.key === activeTab)?.label ?? "Admin"}
               </h1>
-              <p className="text-xs text-[var(--color-muted)]">
+              <p className="text-xs text-(--color-muted)">
                 Elab Chemicals Operations Portal — Two-Tier RBAC
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--color-brand-navy)]">
-              <Shield className="h-4 w-4 text-[var(--color-eco)]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-(--color-border) bg-white px-3 py-1.5 text-xs font-semibold text-(--color-brand-navy)">
+              <Shield className="h-4 w-4 text-(--color-eco)" aria-hidden="true" />
               {isSuperAdmin ? "Super Admin · Full Access" : "Staff · Granular Access"}
             </span>
           </div>
@@ -382,54 +402,151 @@ export function AdminDashboardClient({
           {activeTab === "overview" && (
             <div className="space-y-6">
               {overviewNotice && (
-                <div className="flex items-center gap-2 rounded-[8px] border border-[var(--color-eco)] bg-emerald-50 p-3 text-xs font-semibold text-[var(--color-eco)]">
+                <div className="flex items-center gap-2 rounded-[8px] border border-(--color-eco) bg-emerald-50 p-3 text-xs font-semibold text-(--color-eco)">
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   <span>{overviewNotice}</span>
                 </div>
               )}
 
+              {/* Google Site Kit Style Site Traffic KPI Row */}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
-                  <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
-                    Total All-Time Reads
+                <div className="rounded-xl border border-(--color-border) bg-white p-4">
+                  <p className="text-xs font-bold text-(--color-muted) uppercase">
+                    Visitors (7d / 30d)
                   </p>
-                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-brand-navy)]">
-                    {totalReads}
-                  </p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
-                  <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
-                    Rolling 60-Day Reads
-                  </p>
-                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-eco)]">
-                    {rolling60dReads}
+                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-(--color-brand-navy)">
+                    {traffic.visitors7d}{" "}
+                    <span className="text-sm font-semibold text-(--color-muted)">
+                      / {traffic.visitors30d}
+                    </span>
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
-                  <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
-                    Pending Approval
+                <div className="rounded-xl border border-(--color-border) bg-white p-4">
+                  <p className="text-xs font-bold text-(--color-muted) uppercase">
+                    Pageviews (7d / 30d)
                   </p>
-                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-primary)]">
-                    {pendingApproval.length}
+                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-(--color-brand-blue)">
+                    {traffic.pageviews7d}{" "}
+                    <span className="text-sm font-semibold text-(--color-muted)">
+                      / {traffic.pageviews30d}
+                    </span>
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-4">
-                  <p className="text-xs font-bold text-[var(--color-muted)] uppercase">
-                    Pending Quotes
+                <div className="rounded-xl border border-(--color-border) bg-white p-4">
+                  <p className="text-xs font-bold text-(--color-muted) uppercase">
+                    Article Reads (60d / All)
                   </p>
-                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-brand-blue)]">
-                    {pendingQuotesCount}
+                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-(--color-eco)">
+                    {rolling60dReads}{" "}
+                    <span className="text-sm font-semibold text-(--color-muted)">
+                      / {totalReads}
+                    </span>
+                  </p>
+                </div>
+                <div className="rounded-xl border border-(--color-border) bg-white p-4">
+                  <p className="text-xs font-bold text-(--color-muted) uppercase">
+                    Quotes (WA / Email)
+                  </p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-(--color-primary)">
+                    {traffic.quoteTotal}{" "}
+                    <span className="text-xs font-semibold text-(--color-muted)">
+                      ({traffic.quoteWhatsapp} WA · {traffic.quoteEmail} EM)
+                    </span>
                   </p>
                 </div>
               </div>
 
+              {/* Site Kit 14-Day Traffic Chart + Top Pages & Searches */}
               <div className="grid gap-6 xl:grid-cols-12">
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-6 xl:col-span-6">
-                  <h2 className="text-base font-bold text-[var(--color-text)]">
+                <div className="rounded-xl border border-(--color-border) bg-white p-6 xl:col-span-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-base font-bold text-(--color-text)">
+                      <BarChart3 className="h-4 w-4 text-(--color-brand-blue)" aria-hidden="true" />
+                      14-Day Site Traffic Trend
+                    </h2>
+                    <span className="font-mono text-[11px] text-(--color-muted)">
+                      {siteConfig.gaMeasurementId
+                        ? `GA4: ${siteConfig.gaMeasurementId}`
+                        : "First-Party Telemetry"}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 flex h-36 items-end gap-1.5 border-b border-(--color-border) pb-2">
+                    {traffic.dailySeries.map((day) => {
+                      const pct = Math.max(8, Math.round((day.views / maxDailyViews) * 100));
+                      return (
+                        <div
+                          key={day.label}
+                          title={`${day.label}: ${day.views} views`}
+                          className="flex flex-1 flex-col items-center justify-end gap-1"
+                        >
+                          <div
+                            className="w-full rounded-t bg-(--color-brand-blue)/85 transition-all hover:bg-(--color-primary)"
+                            style={{ height: `${pct}%` }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-1.5 flex justify-between font-mono text-[10px] text-(--color-muted)">
+                    <span>{traffic.dailySeries[0]?.label ?? ""}</span>
+                    <span>Today</span>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 xl:col-span-6">
+                  <div className="rounded-xl border border-(--color-border) bg-white p-5">
+                    <h2 className="text-sm font-bold text-(--color-text)">
+                      Top Pages (30 Days)
+                    </h2>
+                    <ul className="mt-3 space-y-2 text-xs">
+                      {traffic.topPages.map((p) => (
+                        <li
+                          key={p.path}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate font-mono text-(--color-brand-navy)">
+                            {p.path}
+                          </span>
+                          <span className="rounded bg-(--color-surface-alt) px-2 py-0.5 font-mono font-bold tabular-nums">
+                            {p.views}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border border-(--color-border) bg-white p-5">
+                    <h2 className="flex items-center gap-1.5 text-sm font-bold text-(--color-text)">
+                      <Search className="h-3.5 w-3.5 text-(--color-brand-blue)" aria-hidden="true" />
+                      Top Catalogue Searches
+                    </h2>
+                    <ul className="mt-3 space-y-2 text-xs">
+                      {traffic.topSearches.map((s) => (
+                        <li
+                          key={s.query}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate font-medium text-(--color-text)">
+                            &ldquo;{s.query}&rdquo;
+                          </span>
+                          <span className="rounded bg-(--color-nav-active-bg) px-2 py-0.5 font-mono font-bold tabular-nums text-(--color-brand-navy)">
+                            {s.count}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6 xl:grid-cols-12">
+                <div className="rounded-xl border border-(--color-border) bg-white p-6 xl:col-span-6">
+                  <h2 className="text-base font-bold text-(--color-text)">
                     Pending Super Admin Approval ({pendingApproval.length})
                   </h2>
                   {pendingApproval.length === 0 ? (
-                    <p className="mt-3 text-sm text-[var(--color-muted)]">
+                    <p className="mt-3 text-sm text-(--color-muted)">
                       No staff articles awaiting review.
                     </p>
                   ) : (
@@ -437,11 +554,11 @@ export function AdminDashboardClient({
                       {pendingApproval.map((art) => (
                         <li
                           key={art.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-(--color-border) bg-(--color-surface) p-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold">{art.title}</p>
-                            <p className="text-xs text-[var(--color-muted)]">
+                            <p className="text-xs text-(--color-muted)">
                               {art.authorName} · {art.categorySlug}
                             </p>
                           </div>
@@ -454,7 +571,7 @@ export function AdminDashboardClient({
                                   setActiveTab("articles");
                                 }}
                                 data-hint="Open article in composer"
-                                className="min-h-[34px] rounded border border-[var(--color-border)] bg-white px-3 text-xs font-semibold"
+                                className="min-h-8 rounded border border-(--color-border) bg-white px-3 text-xs font-semibold"
                               >
                                 Review
                               </button>
@@ -464,7 +581,7 @@ export function AdminDashboardClient({
                                 type="button"
                                 onClick={() => quickApproveArticle(art)}
                                 data-hint="Approve and publish article immediately"
-                                className="min-h-[34px] rounded bg-[var(--color-eco)] px-3 text-xs font-bold text-white"
+                                className="min-h-8 rounded bg-(--color-eco) px-3 text-xs font-bold text-white"
                               >
                                 Review &amp; Approve
                               </button>
@@ -476,23 +593,23 @@ export function AdminDashboardClient({
                   )}
                 </div>
 
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-6 xl:col-span-6">
-                  <h2 className="text-base font-bold text-[var(--color-text)]">
+                <div className="rounded-xl border border-(--color-border) bg-white p-6 xl:col-span-6">
+                  <h2 className="text-base font-bold text-(--color-text)">
                     Top 5 Trending Articles (60 Days)
                   </h2>
-                  <div className="mt-3 divide-y divide-[var(--color-surface-alt)]">
+                  <div className="mt-3 divide-y divide-(--color-surface-alt)">
                     {trendingLeaderboard.map(({ article, rolling60dViews }, idx) => (
                       <div
                         key={article.id}
                         className="flex items-center justify-between gap-3 py-2.5 text-sm"
                       >
                         <span className="truncate font-semibold">
-                          <span className="mr-2 font-mono text-xs text-[var(--color-brand-blue)]">
+                          <span className="mr-2 font-mono text-xs text-(--color-brand-blue)">
                             #{idx + 1}
                           </span>
                           {article.title}
                         </span>
-                        <span className="shrink-0 rounded bg-[var(--color-nav-active-bg)] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--color-brand-navy)]">
+                        <span className="shrink-0 rounded bg-(--color-nav-active-bg) px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-(--color-brand-navy)">
                           {rolling60dViews} / 60d
                         </span>
                       </div>
@@ -501,16 +618,16 @@ export function AdminDashboardClient({
                 </div>
               </div>
 
-              <div className="rounded-[12px] border border-[var(--color-border)] bg-white p-6">
+              <div className="rounded-xl border border-(--color-border) bg-white p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-bold text-[var(--color-text)]">
+                  <h2 className="text-base font-bold text-(--color-text)">
                     Actions Carried Out by Each User
                   </h2>
                   <button
                     type="button"
                     onClick={refreshActivityAndTeam}
                     data-hint="Refresh activity audit feed"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[var(--color-border)] px-3 text-xs font-semibold text-[var(--color-brand-navy)]"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] border border-(--color-border) px-3 text-xs font-semibold text-(--color-brand-navy)"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Refresh ({activities.length})
@@ -522,10 +639,10 @@ export function AdminDashboardClient({
                     type="button"
                     onClick={() => setActorFilter("ALL")}
                     data-hint="Show actions from all users"
-                    className={`min-h-[36px] rounded-[6px] border px-3 text-xs font-semibold ${
+                    className={`min-h-9 rounded-[6px] border px-3 text-xs font-semibold ${
                       actorFilter === "ALL"
-                        ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] text-[var(--color-brand-navy)]"
-                        : "border-[var(--color-border)] bg-[var(--color-surface)]"
+                        ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) text-(--color-brand-navy)"
+                        : "border-(--color-border) bg-(--color-surface)"
                     }`}
                   >
                     All Users ({activities.length})
@@ -536,10 +653,10 @@ export function AdminDashboardClient({
                       type="button"
                       onClick={() => setActorFilter(u.email)}
                       data-hint="Filter actions by selected user"
-                      className={`min-h-[36px] rounded-[6px] border px-3 text-xs font-semibold ${
+                      className={`min-h-9 rounded-[6px] border px-3 text-xs font-semibold ${
                         actorFilter === u.email
-                          ? "border-[var(--color-brand-blue)] bg-[var(--color-nav-active-bg)] text-[var(--color-brand-navy)]"
-                          : "border-[var(--color-border)] bg-[var(--color-surface)]"
+                          ? "border-(--color-brand-blue) bg-(--color-nav-active-bg) text-(--color-brand-navy)"
+                          : "border-(--color-border) bg-(--color-surface)"
                       }`}
                     >
                       {u.email} ({u.count})
@@ -547,7 +664,7 @@ export function AdminDashboardClient({
                   ))}
                 </div>
 
-                <div className="mt-4 max-h-72 divide-y divide-[var(--color-surface-alt)] overflow-y-auto">
+                <div className="mt-4 max-h-72 divide-y divide-(--color-surface-alt) overflow-y-auto">
                   {filteredActivities.map((act) => (
                     <div
                       key={act.id}
@@ -555,17 +672,17 @@ export function AdminDashboardClient({
                     >
                       <div>
                         <span className="font-semibold">{act.actorName}</span>{" "}
-                        <span className="rounded bg-[var(--color-surface-alt)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--color-brand-navy)]">
+                        <span className="rounded bg-(--color-surface-alt) px-1.5 py-0.5 font-mono text-[11px] font-bold text-(--color-brand-navy)">
                           {act.actorRole}
                         </span>{" "}
-                        <span className="font-mono text-xs font-bold text-[var(--color-brand-blue)]">
+                        <span className="font-mono text-xs font-bold text-(--color-brand-blue)">
                           {act.action}
                         </span>{" "}
-                        <span className="text-xs text-[var(--color-muted)]">
+                        <span className="text-xs text-(--color-muted)">
                           → {act.target}
                         </span>
                       </div>
-                      <span className="font-mono text-xs tabular-nums text-[var(--color-muted)]">
+                      <span className="font-mono text-xs tabular-nums text-(--color-muted)">
                         {act.timestamp}
                       </span>
                     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Save, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
 import type {
   BranchLocation,
@@ -12,6 +12,9 @@ import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import type { UnifiedCategory } from "@/features/catalog/taxonomy";
 
+export { AdminNavigationTab } from "./AdminNavigationTab";
+export { AdminSiteTab } from "./AdminSiteTab";
+
 function toSlug(value: string): string {
   return value
     .toLowerCase()
@@ -19,6 +22,50 @@ function toSlug(value: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+// The exact 5 items desired for the new menu
+const NEW_DEFAULT_CATEGORIES: UnifiedCategory[] = [
+  {
+    id: "personal-hygiene",
+    slug: "personal-hygiene",
+    name: "Personal Hygiene & Housekeeping",
+    group: "HYGIENE & KITCHEN",
+    division: "Personal Hygiene & House-keeping",
+    description: "Hand soaps, rubs, sanitizers & surface care",
+  },
+  {
+    id: "cip-sip-sanitizers",
+    slug: "cip-sip-sanitizers",
+    name: "CIP & SIP Sanitizers",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "Cleaning-In-Place & Sterilization-In-Place",
+    description: "Alkaline, acid & PAA line cleaners",
+  },
+  {
+    id: "conveyor-lubricants",
+    slug: "conveyor-lubricants",
+    name: "Conveyor Lubricants",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "Conveyor Lubricants",
+    description: "Soap & silicone-free chain lubes",
+  },
+  {
+    id: "process-water-treatment",
+    slug: "process-water-treatment",
+    name: "Process Water Treatment",
+    group: "INDUSTRIAL & SPECIALTY",
+    division: "Process Water Treatment Products",
+    description: "Boilers, steam & cooling towers",
+  },
+  {
+    id: "code-of-conduct",
+    slug: "code-of-conduct",
+    name: "Code of Conduct",
+    group: "HYGIENE & KITCHEN",
+    division: "Company",
+    description: "Our principles & commitments",
+  },
+];
 
 interface AdminNavigationTabProps {
   siteConfig: SiteConfig;
@@ -45,6 +92,34 @@ export function AdminNavigationTab({
   });
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Safely migrates the old 10 categories to the new 5 in the UI state
+  useEffect(() => {
+    const oldSlugs = [
+      "personal-hygiene",
+      "warewashing",
+      "housekeeping",
+      "commercial-laundry",
+      "cip-sip-sanitizers",
+      "foam-cleaning-cop",
+      "conveyor-lubricants",
+      "process-water-treatment",
+      "drilling-additives",
+      "on-site-consultancy",
+    ];
+    const currentSlugs = siteConfig.categories.map((c) => c.slug);
+
+    if (
+      currentSlugs.length === oldSlugs.length &&
+      currentSlugs.every((val, index) => val === oldSlugs[index])
+    ) {
+      onSiteConfigUpdated({
+        ...siteConfig,
+        categories: NEW_DEFAULT_CATEGORIES,
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const updateSpotlight = (
     categorySlug: string,
@@ -127,7 +202,7 @@ export function AdminNavigationTab({
         return;
       }
       if (json.siteConfig) onSiteConfigUpdated(json.siteConfig);
-      setNotice("Saved Mega Menu categories and spotlights.");
+      setNotice("Saved Mega Menu categories and spotlights to database.");
       await onActivityRefresh();
     } catch {
       setNotice("Network error saving navigation.");

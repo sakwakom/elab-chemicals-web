@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu, Phone, Search, ShoppingBag, X } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import type { MegaMenuSpotlightRule } from "@/features/admin/auth-store";
+import type {
+  MegaMenuSpotlightRule,
+  NavMenuItem,
+} from "@/features/admin/auth-store";
+import { DEFAULT_NAV_MENU } from "@/features/admin/site-defaults";
 import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
 import { MegaMenu } from "./MegaMenu";
-import { MEGA_MENUS, type MegaMenuKey } from "./navigation-data";
 
 interface HeaderProps {
   blogEnabled?: boolean;
+  logoUrl?: string;
+  navMenu?: NavMenuItem[];
   menuSpotlights?: MegaMenuSpotlightRule[];
   products?: ProductFactSheet[];
   publishedArticles?: EditorialArticle[];
@@ -32,6 +37,8 @@ function useIsClient(): boolean {
 
 export function Header({
   blogEnabled = true,
+  logoUrl,
+  navMenu,
   menuSpotlights,
   products,
   publishedArticles,
@@ -42,12 +49,30 @@ export function Header({
   const isClient = useIsClient();
   const { totalCount, openDrawer } = useQuoteBasket();
 
-  const [openMenu, setOpenMenu] = useState<MegaMenuKey | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
   const mobileOpen = mobileMenuPath === pathname;
 
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const visibleNavItems = useMemo(() => {
+    const items = navMenu && navMenu.length > 0 ? navMenu : DEFAULT_NAV_MENU;
+    return items.filter((item) => {
+      if (!blogEnabled && (item.href === "/blog" || item.href.startsWith("/blog?"))) {
+        return false;
+      }
+      return true;
+    });
+  }, [blogEnabled, navMenu]);
+
+  const activeMegaItem = useMemo(
+    () =>
+      visibleNavItems.find(
+        (m) => m.id === openMenuId && m.subItems && m.subItems.length > 0
+      ) ?? null,
+    [openMenuId, visibleNavItems]
+  );
 
   const clearTimers = () => {
     if (openTimerRef.current) {
@@ -63,7 +88,7 @@ export function Header({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setOpenMenu(null);
+        setOpenMenuId(null);
         setMobileMenuPath(null);
       }
     };
@@ -74,15 +99,15 @@ export function Header({
     };
   }, []);
 
-  const scheduleOpen = (key: MegaMenuKey) => {
+  const scheduleOpen = (menuId: string) => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    if (openMenu === key) return;
+    if (openMenuId === menuId) return;
     if (openTimerRef.current) clearTimeout(openTimerRef.current);
     openTimerRef.current = setTimeout(() => {
-      setOpenMenu(key);
+      setOpenMenuId(menuId);
     }, 100);
   };
 
@@ -93,7 +118,7 @@ export function Header({
     }
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(() => {
-      setOpenMenu(null);
+      setOpenMenuId(null);
     }, 180);
   };
 
@@ -104,8 +129,11 @@ export function Header({
     }
   };
 
-  const isActiveRoute = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActiveRoute = (href: string) => {
+    if (href === "/") return pathname === "/";
+    if (href === "/blog") return pathname.startsWith("/blog") || pathname.startsWith("/news");
+    return pathname.startsWith(href.split("?")[0]);
+  };
 
   const displayCount = isClient ? totalCount : 0;
 
@@ -126,9 +154,6 @@ export function Header({
   };
 
   const phoneHref = `tel:${primaryPhone.replace(/[^\d+]/g, "")}`;
-  const mobileSolutions = MEGA_MENUS.solutions.groups
-    .flatMap((g) => g.items)
-    .map((i) => ({ id: i.id, label: i.label, href: i.href }));
 
   return (
     <header
@@ -140,100 +165,58 @@ export function Header({
       onMouseLeave={scheduleClose}
     >
       <div className="mx-auto flex h-full max-w-360 items-center justify-between gap-4 px-4 lg:px-8">
-        {/* Official Brand Logo */}
         <Link
           href="/"
           data-hint="Go to Elab Chemicals homepage"
           className="flex min-h-11 items-center rounded-md pr-2"
           onClick={() => {
-            setOpenMenu(null);
+            setOpenMenuId(null);
             setMobileMenuPath(null);
           }}
         >
-          <BrandLogo variant={isHome ? "light" : "dark"} />
+          <BrandLogo variant={isHome ? "light" : "dark"} logoUrl={logoUrl} />
         </Link>
 
-        {/* Desktop Nav */}
+        {/* Dynamic Desktop Navigation */}
         <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
-          <Link
-            href="/"
-            onMouseEnter={scheduleClose}
-            data-hint="Return to homepage overview"
-            className={`relative flex min-h-11 items-center rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-              isActiveRoute("/")
-            )}`}
-          >
-            Home
-            {isActiveRoute("/") && (
-              <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
-            )}
-          </Link>
+          {visibleNavItems.map((item) => {
+            const hasDropdown = Boolean(item.subItems && item.subItems.length > 0);
+            const active =
+              isActiveRoute(item.href) || (hasDropdown && openMenuId === item.id);
 
-          <Link
-            href="/products"
-            aria-expanded={openMenu === "solutions"}
-            aria-controls="mega-menu-solutions"
-            data-hint="Browse all products; hover for categories"
-            onMouseEnter={() => scheduleOpen("solutions")}
-            className={`relative flex min-h-11 items-center gap-1 rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-              openMenu === "solutions" || isActiveRoute("/products")
-            )}`}
-          >
-            Products
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${
-                openMenu === "solutions" ? "rotate-180" : ""
-              }`}
-              aria-hidden="true"
-            />
-            {(openMenu === "solutions" || isActiveRoute("/products")) && (
-              <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
-            )}
-          </Link>
-
-          <Link
-            href="/about"
-            onMouseEnter={scheduleClose}
-            data-hint="Read Elab story and Code of Conduct"
-            className={`relative flex min-h-11 items-center rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-              isActiveRoute("/about")
-            )}`}
-          >
-            About Us
-            {isActiveRoute("/about") && (
-              <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
-            )}
-          </Link>
-
-          {blogEnabled && (
-            <Link
-              href="/blog"
-              onMouseEnter={scheduleClose}
-              data-hint="Read technical hygiene articles"
-              className={`relative flex min-h-11 items-center rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-                isActiveRoute("/blog") || isActiveRoute("/news")
-              )}`}
-            >
-              Blog
-              {(isActiveRoute("/blog") || isActiveRoute("/news")) && (
-                <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
-              )}
-            </Link>
-          )}
-
-          <Link
-            href="/contact"
-            onMouseEnter={scheduleClose}
-            data-hint="Contact Thika head office or book audit"
-            className={`relative flex min-h-11 items-center rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
-              isActiveRoute("/contact")
-            )}`}
-          >
-            Contact
-            {isActiveRoute("/contact") && (
-              <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
-            )}
-          </Link>
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-expanded={hasDropdown ? openMenuId === item.id : undefined}
+                aria-controls={hasDropdown ? `mega-menu-${item.id}` : undefined}
+                data-hint={
+                  hasDropdown
+                    ? `Browse ${item.label}; hover for submenus`
+                    : `Open ${item.label}`
+                }
+                onMouseEnter={() =>
+                  hasDropdown ? scheduleOpen(item.id) : scheduleClose()
+                }
+                className={`relative flex min-h-11 items-center gap-1 rounded-md px-3.5 text-sm font-semibold transition-colors ${navItemClass(
+                  active
+                )}`}
+              >
+                <span>{item.label}</span>
+                {hasDropdown && (
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${
+                      openMenuId === item.id ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+                {active && (
+                  <span className="absolute inset-x-3 -bottom-3.5 h-0.75 bg-(--color-primary)" />
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Right Desktop Controls */}
@@ -316,15 +299,15 @@ export function Header({
         </div>
       </div>
 
-      {/* Flush Hover Mega Menu — Mounted ONLY while open */}
-      {openMenu && (
+      {/* Flush Hover Mega Menu */}
+      {activeMegaItem && (
         <MegaMenu
-          key={openMenu}
-          menuKey={openMenu}
+          key={activeMegaItem.id}
+          menuItem={activeMegaItem}
           menuSpotlights={menuSpotlights}
           products={products}
           publishedArticles={publishedArticles}
-          onNavigate={() => setOpenMenu(null)}
+          onNavigate={() => setOpenMenuId(null)}
           onMouseEnterPanel={cancelClose}
           onMouseLeavePanel={scheduleClose}
         />
@@ -334,69 +317,46 @@ export function Header({
       {mobileOpen && (
         <div className="fixed inset-x-0 top-18 bottom-0 z-50 overflow-y-auto bg-white p-4 text-(--color-text) lg:hidden">
           <div className="space-y-2">
-            <Link
-              href="/"
-              data-hint="Open Elab homepage"
-              onClick={() => setMobileMenuPath(null)}
-              className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
-            >
-              Home
-            </Link>
-
-            <Link
-              href="/products"
-              data-hint="Browse all products"
-              onClick={() => setMobileMenuPath(null)}
-              className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
-            >
-              Products
-            </Link>
-
-            <div className="rounded-md border border-(--color-border) p-3">
-              <p className="text-xs font-bold text-(--color-brand-blue) uppercase">
-                {MEGA_MENUS.solutions.eyebrow}
-              </p>
-              <div className="mt-2 space-y-1">
-                {mobileSolutions.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    data-hint="Browse filtered products"
-                    onClick={() => setMobileMenuPath(null)}
-                    className="flex min-h-11 items-center rounded-md px-2 text-sm font-medium hover:bg-(--color-nav-active-bg)"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+            {visibleNavItems.map((item) => (
+              <div key={item.id}>
+                <Link
+                  href={item.href}
+                  onClick={() => setMobileMenuPath(null)}
+                  className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
+                >
+                  {item.label}
+                </Link>
+                {item.subItems && item.subItems.length > 0 && (
+                  <div className="mt-1 ml-3 space-y-1 rounded-md border border-(--color-border) p-2.5">
+                    {item.subItems.map((sub) => (
+                      <div key={sub.id}>
+                        <Link
+                          href={sub.href}
+                          onClick={() => setMobileMenuPath(null)}
+                          className="flex min-h-10 items-center rounded-md px-2 text-sm font-medium hover:bg-(--color-nav-active-bg)"
+                        >
+                          {sub.label}
+                        </Link>
+                        {sub.children && sub.children.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1.5 pl-2">
+                            {sub.children.map((child) => (
+                              <Link
+                                key={child.id}
+                                href={child.href}
+                                onClick={() => setMobileMenuPath(null)}
+                                className="rounded border border-(--color-border) bg-(--color-surface) px-2 py-0.5 text-xs text-(--color-brand-navy)"
+                              >
+                                {child.label}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-
-            <Link
-              href="/about"
-              data-hint="Read Elab Code of Conduct"
-              onClick={() => setMobileMenuPath(null)}
-              className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
-            >
-              About Us &amp; Code of Conduct
-            </Link>
-            {blogEnabled && (
-              <Link
-                href="/blog"
-                data-hint="Read technical blog"
-                onClick={() => setMobileMenuPath(null)}
-                className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
-              >
-                Blog
-              </Link>
-            )}
-            <Link
-              href="/contact"
-              data-hint="Contact Elab Chemicals"
-              onClick={() => setMobileMenuPath(null)}
-              className="flex min-h-12 items-center rounded-md px-3 text-base font-semibold hover:bg-(--color-surface)"
-            >
-              Contact
-            </Link>
+            ))}
           </div>
 
           <div className="mt-6 grid grid-cols-2 gap-2 border-t border-(--color-border) pt-4">

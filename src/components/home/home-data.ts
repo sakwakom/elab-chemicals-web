@@ -24,9 +24,10 @@ export interface ProductCategoryCard {
 }
 
 export interface ValuePillar {
+  id: "years" | "lab" | "sla" | "three-es";
+  tag: string;
   title: string;
   description: string;
-  tag: string;
 }
 
 export const HERO_SLIDES: HeroSlide[] = [
@@ -118,7 +119,7 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     tone: "green",
   },
   {
-    id: "cip-sip",
+    id: "cip-sip-sanitizers",
     title: "CIP & SIP Sanitizers",
     description:
       "Caustic alkaline, acid descalers, and peracetic acid closed-line sanitizers.",
@@ -142,7 +143,7 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     tone: "amber",
   },
   {
-    id: "water-treatment",
+    id: "process-water-treatment",
     title: "Process Water Treatment",
     description:
       "Boiler scale/oxygen scavengers, condensate protection, and cooling biocides.",
@@ -154,7 +155,7 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
     tone: "green",
   },
   {
-    id: "laundry",
+    id: "commercial-laundry",
     title: "Commercial Laundry",
     description:
       "Enzymatic mainwash powders, oxygenated destainers, and souring agents.",
@@ -169,54 +170,31 @@ export const CATEGORY_CARDS: ProductCategoryCard[] = [
 
 export const WHY_CHOOSE_ELAB: ValuePillar[] = [
   {
+    id: "years",
     tag: "30+",
     title: "30+ Years Scientific Expertise",
     description:
       "Validated hygiene protocols supporting HACCP, ISO 22000, and clinical audits.",
   },
   {
+    id: "lab",
     tag: "LAB",
     title: "Tailor-Made Formulations",
     description:
       "Blended for local water hardness, soil loads, and stainless/PET surface safety.",
   },
   {
+    id: "sla",
     tag: "SLA",
     title: "On-Site Service & Stock SLAs",
     description:
       "Scheduled technician visits, dosing calibration, and reliable Thika dispatch.",
   },
   {
+    id: "three-es",
     tag: "3Es",
     title: "Water & Energy Savings",
     description:
       "Optimal water-to-product ratios that reduce rinse cycles and lower cost-in-use.",
   },
 ];
-
-export const BLOG_POSTS = {
-  featured: {
-    tag: "FEATURED · DEC 2026",
-    title: "Optimizing Dairy CIP Cycles to Cut Water & Energy Costs by 22%",
-    excerpt:
-      "How automated conductivity dosing and Alkatex G titration checks cut thermal rinse loss in East African milk plants.",
-    href: "/news/optimizing-dairy-cip-cycles",
-  },
-  recent: [
-    {
-      meta: "NOV 2026 · SANITIZERS",
-      title: "Safe Quat vs. Peracetic Acid Terminal Sanitization",
-      href: "/news/quat-vs-paa-sanitization",
-    },
-    {
-      meta: "OCT 2026 · WATER TREATMENT",
-      title: "Preventing Boiler Scale & Oxygen Pitting in Steam Plants",
-      href: "/news/preventing-boiler-scale",
-    },
-  ],
-  trending: [
-    { label: "Optimizing Dairy CIP Cycles", href: "/news/optimizing-dairy-cip-cycles" },
-    { label: "Safe Quat vs. Peracetic Acid", href: "/news/quat-vs-paa-sanitization" },
-    { label: "Preventing Boiler Scale", href: "/news/preventing-boiler-scale" },
-  ],
-};

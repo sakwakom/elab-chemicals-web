@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import {
   ArrowRight,
   Calendar,
@@ -13,8 +14,9 @@ import {
 } from "lucide-react";
 import { ArticleShareBar } from "@/components/news/ArticleShareBar";
 import { ArticleViewBeacon } from "@/components/news/ArticleViewBeacon";
+import { FactSheetSkeleton } from "@/components/ui/Skeleton";
 import {
-  getArticleBySlug,
+  getArticleBySlugOrLegacy,
   getSiteConfig,
   listAdminProducts,
   listAllArticles,
@@ -95,7 +97,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const article = getArticleBySlug(slug);
+  const match = getArticleBySlugOrLegacy(slug);
+  const article = match?.article;
   if (!article || article.status !== "published") {
     return { title: "Article Not Found | Elab Chemicals Ltd" };
   }
@@ -104,6 +107,7 @@ export async function generateMetadata({
   return {
     title: `${article.title} | Elab Chemicals Ltd`,
     description: article.excerpt,
+    alternates: { canonical: `/news/${article.slug}` },
     openGraph: {
       title: article.title,
       description: article.excerpt,
@@ -133,7 +137,7 @@ function ArticleBlockRenderer({
       return (
         <section className="space-y-3">
           {block.heading && (
-            <h2 className="text-xl font-bold text-[var(--color-brand-navy)]">
+            <h2 className="text-xl font-bold text-(--color-brand-navy)">
               {block.heading}
             </h2>
           )}
@@ -141,7 +145,7 @@ function ArticleBlockRenderer({
             .split(/\n{2,}/)
             .filter((p) => p.trim().length > 0)
             .map((paragraph, idx) => (
-              <p key={idx} className="text-base leading-relaxed text-[var(--color-text)]">
+              <p key={idx} className="text-base leading-relaxed text-(--color-text)">
                 {paragraph}
               </p>
             ))}
@@ -150,7 +154,7 @@ function ArticleBlockRenderer({
 
     case "image":
       return (
-        <figure className="overflow-hidden rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <figure className="overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface)">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={block.url}
@@ -159,7 +163,7 @@ function ArticleBlockRenderer({
             className="max-h-[420px] w-full object-cover"
           />
           {block.caption && (
-            <figcaption className="px-4 py-2.5 text-xs text-[var(--color-muted)]">
+            <figcaption className="px-4 py-2.5 text-xs text-(--color-muted)">
               {block.caption}
             </figcaption>
           )}
@@ -172,7 +176,7 @@ function ArticleBlockRenderer({
         block.platform === "youtube" ? extractYouTubeEmbedUrl(block.url) : null;
       if (ytEmbed) {
         return (
-          <div className="aspect-video overflow-hidden rounded-[12px] border border-[var(--color-border)] bg-black">
+          <div className="aspect-video overflow-hidden rounded-xl border border-(--color-border) bg-black">
             <iframe
               src={ytEmbed}
               title="Embedded technical video"
@@ -190,7 +194,7 @@ function ArticleBlockRenderer({
           target="_blank"
           rel="noopener noreferrer"
           data-hint="Open original social post"
-          className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm font-semibold text-[var(--color-brand-navy)] hover:border-[var(--color-brand-blue)]"
+          className="flex items-center justify-between gap-3 rounded-[10px] border border-(--color-border) bg-(--color-surface) p-4 text-sm font-semibold text-(--color-brand-navy) hover:border-(--color-brand-blue)"
         >
           <span>View {block.platform.toUpperCase()} Technical Post</span>
           <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -204,12 +208,12 @@ function ArticleBlockRenderer({
         block.prefilledMessage
       )}`;
       return (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-emerald-200 bg-emerald-50 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 p-5">
           <div>
-            <p className="text-xs font-bold tracking-wider text-[var(--color-eco)] uppercase">
+            <p className="text-xs font-bold tracking-wider text-(--color-eco) uppercase">
               Direct Technical Consultation
             </p>
-            <p className="mt-1 text-base font-bold text-[var(--color-text)]">
+            <p className="mt-1 text-base font-bold text-(--color-text)">
               {block.ctaLabel}
             </p>
           </div>
@@ -218,7 +222,7 @@ function ArticleBlockRenderer({
             target="_blank"
             rel="noopener noreferrer"
             data-hint="Chat with Elab technical team"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[var(--color-eco)] px-5 text-sm font-bold text-white"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-(--color-eco) px-5 text-sm font-bold text-white"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
             WhatsApp Lab Team
@@ -231,27 +235,27 @@ function ArticleBlockRenderer({
       const product = productsBySlug.get(block.productSlug);
       if (!product) return null;
       return (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[var(--color-brand-blue)]/30 bg-[var(--color-nav-active-bg)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-(--color-brand-blue)/30 bg-(--color-nav-active-bg) p-5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-[var(--color-brand-navy)] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+              <span className="rounded bg-(--color-brand-navy) px-2 py-0.5 font-mono text-[11px] font-bold text-white">
                 SKU {product.code}
               </span>
-              <span className="text-xs font-semibold text-[var(--color-brand-blue)]">
+              <span className="text-xs font-semibold text-(--color-brand-blue)">
                 {product.categoryLabel}
               </span>
             </div>
-            <h3 className="mt-1.5 text-lg font-extrabold text-[var(--color-text)]">
+            <h3 className="mt-1.5 text-lg font-extrabold text-(--color-text)">
               {product.canonicalName}
             </h3>
-            <p className="mt-1 text-sm text-[var(--color-muted)]">
+            <p className="mt-1 text-sm text-(--color-muted)">
               {product.shortSummary}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {product.packSizes.map((pack) => (
                 <span
                   key={pack}
-                  className="rounded border border-[var(--color-border)] bg-white px-2 py-0.5 font-mono text-xs"
+                  className="rounded border border-(--color-border) bg-white px-2 py-0.5 font-mono text-xs"
                 >
                   {pack}
                 </span>
@@ -261,7 +265,7 @@ function ArticleBlockRenderer({
           <Link
             href={`/products/${product.slug}`}
             data-hint="Inspect product specs and pack sizes"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[var(--color-brand-blue)] px-4 text-sm font-bold text-white hover:bg-[var(--color-primary)]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-(--color-brand-blue) px-4 text-sm font-bold text-white hover:bg-(--color-primary)"
           >
             Inspect Product
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -277,13 +281,19 @@ async function NewsArticleContent({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await connection();
   const { slug } = await params;
-  const article = getArticleBySlug(slug);
+  const match = getArticleBySlugOrLegacy(slug);
 
-  if (!article || article.status !== "published") {
+  if (!match || match.article.status !== "published") {
     notFound();
   }
 
+  if (match.isLegacyRedirect) {
+    permanentRedirect(`/news/${match.article.slug}`);
+  }
+
+  const article = match.article;
   const allProducts = listAdminProducts();
   const allArticles = listAllArticles();
   const siteConfig = getSiteConfig();
@@ -305,12 +315,12 @@ async function NewsArticleContent({
   const readMinutes = estimateReadMinutes(article.blocks);
 
   return (
-    <div className="bg-[var(--color-surface)] pb-16">
+    <div className="bg-(--color-surface) pb-16">
       <ArticleViewBeacon articleId={article.id} />
 
       {/* Top Breadcrumb */}
-      <div className="border-b border-[var(--color-border)] bg-white">
-        <div className="mx-auto max-w-[1440px] px-6 py-3.5 text-xs text-[var(--color-muted)] lg:px-8">
+      <div className="border-b border-(--color-border) bg-white">
+        <div className="mx-auto max-w-360 px-6 py-3.5 text-xs text-(--color-muted) lg:px-8">
           <Link href="/" data-hint="Return to Elab homepage" className="hover:underline">
             Home
           </Link>{" "}
@@ -334,12 +344,11 @@ async function NewsArticleContent({
       </div>
 
       {/* Main 68% / 32% Split */}
-      <div className="mx-auto mt-8 grid max-w-[1440px] gap-8 px-6 lg:grid-cols-12 lg:px-8">
-        {/* Left Main Column (~68% -> 8/12) */}
+      <div className="mx-auto mt-8 grid max-w-360 gap-8 px-6 lg:grid-cols-12 lg:px-8">
         <article className="space-y-6 lg:col-span-8">
-          <header className="rounded-[12px] border border-[var(--color-border)] bg-white p-6 sm:p-8">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-muted)]">
-              <span className="rounded bg-[var(--color-nav-active-bg)] px-2.5 py-1 font-bold text-[var(--color-brand-navy)]">
+          <header className="rounded-xl border border-(--color-border) bg-white p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-(--color-muted)">
+              <span className="rounded bg-(--color-nav-active-bg) px-2.5 py-1 font-bold text-(--color-brand-navy)">
                 {categoryLabel}
               </span>
               <span className="inline-flex items-center gap-1">
@@ -352,23 +361,23 @@ async function NewsArticleContent({
               </span>
             </div>
 
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--color-text)] sm:text-4xl">
+            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-(--color-text) sm:text-4xl">
               {article.title}
             </h1>
-            <p className="mt-3 text-base text-[var(--color-muted)]">
+            <p className="mt-3 text-base text-(--color-muted)">
               {article.excerpt}
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-surface-alt)] pt-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-brand-navy)]">
-                <User className="h-4 w-4 text-[var(--color-brand-blue)]" aria-hidden="true" />
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-(--color-surface-alt) pt-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-(--color-brand-navy)">
+                <User className="h-4 w-4 text-(--color-brand-blue)" aria-hidden="true" />
                 <span>{article.authorName} · Elab Technical Team</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {article.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded bg-[var(--color-surface-alt)] px-2 py-0.5 font-mono text-[11px] text-[var(--color-muted)]"
+                    className="rounded bg-(--color-surface-alt) px-2 py-0.5 font-mono text-[11px] text-(--color-muted)"
                   >
                     #{tag}
                   </span>
@@ -377,7 +386,7 @@ async function NewsArticleContent({
             </div>
 
             {article.heroImageUrl && (
-              <div className="mt-6 overflow-hidden rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)]">
+              <div className="mt-6 overflow-hidden rounded-[10px] border border-(--color-border) bg-(--color-surface)">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={article.heroImageUrl}
@@ -389,7 +398,7 @@ async function NewsArticleContent({
           </header>
 
           {/* Modular Body Blocks */}
-          <div className="space-y-6 rounded-[12px] border border-[var(--color-border)] bg-white p-6 sm:p-8">
+          <div className="space-y-6 rounded-xl border border-(--color-border) bg-white p-6 sm:p-8">
             {article.blocks.map((block) => (
               <ArticleBlockRenderer
                 key={block.id}
@@ -399,15 +408,13 @@ async function NewsArticleContent({
             ))}
           </div>
 
-          {/* Social Share Bar */}
           <ArticleShareBar
             title={article.title}
             url={canonicalUrl}
             excerpt={article.excerpt}
           />
 
-          {/* Conversion CTA Banner (#114B8A / #C81E1E) */}
-          <section className="rounded-[12px] bg-[#114B8A] p-6 text-white sm:p-8">
+          <section className="rounded-xl bg-[#114B8A] p-6 text-white sm:p-8">
             <h2 className="text-xl font-extrabold sm:text-2xl">
               Optimize Your Facility&apos;s Hygiene &amp; Dosing Program
             </h2>
@@ -419,7 +426,7 @@ async function NewsArticleContent({
               <Link
                 href="/products"
                 data-hint="Browse full chemical product catalogue"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#C81E1E] px-5 text-sm font-bold text-white transition-opacity hover:opacity-95"
+                className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-[#C81E1E] px-5 text-sm font-bold text-white transition-opacity hover:opacity-95"
               >
                 Explore Product Catalogue
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -427,7 +434,7 @@ async function NewsArticleContent({
               <Link
                 href="/contact?topic=audit"
                 data-hint="Book a free on-site hygiene audit"
-                className="inline-flex min-h-[44px] items-center rounded-[6px] border border-white px-5 text-sm font-bold text-white hover:bg-white/10"
+                className="inline-flex min-h-11 items-center rounded-[6px] border border-white px-5 text-sm font-bold text-white hover:bg-white/10"
               >
                 Book a Free Site Audit
               </Link>
@@ -435,18 +442,18 @@ async function NewsArticleContent({
           </section>
         </article>
 
-        {/* Right Sticky Sidebar (~32% -> 4/12) */}
+        {/* Right Sticky Sidebar */}
         <aside className="lg:col-span-4">
-          <div className="space-y-4 rounded-[12px] border border-[var(--color-border)] bg-white p-5 lg:sticky lg:top-24">
-            <div className="flex items-center gap-2 border-b border-[var(--color-surface-alt)] pb-3">
-              <Package className="h-4 w-4 text-[var(--color-brand-blue)]" aria-hidden="true" />
-              <h2 className="text-sm font-extrabold text-[var(--color-brand-navy)] uppercase">
+          <div className="space-y-4 rounded-xl border border-(--color-border) bg-white p-5 lg:sticky lg:top-24">
+            <div className="flex items-center gap-2 border-b border-(--color-surface-alt) pb-3">
+              <Package className="h-4 w-4 text-(--color-brand-blue)" aria-hidden="true" />
+              <h2 className="text-sm font-extrabold text-(--color-brand-navy) uppercase">
                 Matching Chemical Solutions
               </h2>
             </div>
 
             {sidebarProducts.length === 0 ? (
-              <p className="text-xs text-[var(--color-muted)]">
+              <p className="text-xs text-(--color-muted)">
                 Explore our full range of industrial cleaning and water treatment products.
               </p>
             ) : (
@@ -454,27 +461,27 @@ async function NewsArticleContent({
                 {sidebarProducts.map((prod) => (
                   <li
                     key={prod.slug}
-                    className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5"
+                    className="rounded-[8px] border border-(--color-border) bg-(--color-surface) p-3.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-[var(--color-brand-blue)]">
+                      <span className="font-mono text-[11px] font-bold text-(--color-brand-blue)">
                         SKU {prod.code}
                       </span>
-                      <span className="text-[11px] font-semibold text-[var(--color-muted)]">
+                      <span className="text-[11px] font-semibold text-(--color-muted)">
                         {prod.categoryLabel}
                       </span>
                     </div>
-                    <h3 className="mt-1 text-sm font-bold text-[var(--color-text)]">
+                    <h3 className="mt-1 text-sm font-bold text-(--color-text)">
                       {prod.canonicalName}
                     </h3>
-                    <p className="mt-1 line-clamp-2 text-xs text-[var(--color-muted)]">
+                    <p className="mt-1 line-clamp-2 text-xs text-(--color-muted)">
                       {prod.shortSummary}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1">
                       {prod.packSizes.map((pack) => (
                         <span
                           key={pack}
-                          className="rounded border border-[var(--color-border)] bg-white px-1.5 py-0.5 font-mono text-[10px]"
+                          className="rounded border border-(--color-border) bg-white px-1.5 py-0.5 font-mono text-[10px]"
                         >
                           {pack}
                         </span>
@@ -483,7 +490,7 @@ async function NewsArticleContent({
                     <Link
                       href={`/products/${prod.slug}`}
                       data-hint="Inspect product specs and pricing"
-                      className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary)] hover:underline"
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-(--color-primary) hover:underline"
                     >
                       Inspect Product
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -496,36 +503,36 @@ async function NewsArticleContent({
         </aside>
       </div>
 
-      {/* Bottom Full-Width Section: Similar Content (Max 3) */}
+      {/* Similar Content */}
       {similarArticles.length > 0 && (
-        <section className="mx-auto mt-12 max-w-[1440px] px-6 lg:px-8">
-          <h2 className="text-xl font-extrabold text-[var(--color-text)]">
+        <section className="mx-auto mt-12 max-w-360 px-6 lg:px-8">
+          <h2 className="text-xl font-extrabold text-(--color-text)">
             Similar Content
           </h2>
           <div className="mt-5 grid gap-5 md:grid-cols-3">
             {similarArticles.map((sim) => (
               <article
                 key={sim.id}
-                className="flex flex-col justify-between rounded-[12px] border border-[var(--color-border)] bg-white p-5"
+                className="flex flex-col justify-between rounded-xl border border-(--color-border) bg-white p-5"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-                    <span className="font-bold text-[var(--color-brand-blue)] uppercase">
+                  <div className="flex items-center justify-between gap-2 text-xs text-(--color-muted)">
+                    <span className="font-bold text-(--color-brand-blue) uppercase">
                       {sim.categorySlug.replace(/-/g, " ")}
                     </span>
                     <span>{formatPublishedDate(sim.publishedAt)}</span>
                   </div>
-                  <h3 className="mt-2 text-base font-bold text-[var(--color-text)]">
+                  <h3 className="mt-2 text-base font-bold text-(--color-text)">
                     {sim.title}
                   </h3>
-                  <p className="mt-2 line-clamp-3 text-sm text-[var(--color-muted)]">
+                  <p className="mt-2 line-clamp-3 text-sm text-(--color-muted)">
                     {sim.excerpt}
                   </p>
                 </div>
                 <Link
                   href={`/news/${sim.slug}`}
                   data-hint="Read related technical guide"
-                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-bold text-[var(--color-primary)] hover:underline"
+                  className="mt-4 inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-(--color-primary) hover:underline"
                 >
                   Read Article
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -545,13 +552,7 @@ export default function NewsArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-[1440px] px-6 py-12 text-sm text-[var(--color-muted)]">
-          Loading technical guide...
-        </div>
-      }
-    >
+    <Suspense fallback={<FactSheetSkeleton />}>
       <NewsArticleContent params={params} />
     </Suspense>
   );

@@ -4,16 +4,29 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { HERO_SLIDES } from "./home-data";
+import { HERO_SLIDES, type HeroSlide } from "./home-data";
 
 interface HeroSliderProps {
   heroHeadline?: string;
   heroSubheadline?: string;
+  heroSlides?: HeroSlide[];
+}
+
+interface Bubble {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  wobbleAngle: number;
+  wobbleSpeed: number;
+  wobbleAmp: number;
+  alpha: number;
+  pushX: number;
+  pushY: number;
 }
 
 const AUTO_ADVANCE_MS = 4000;
 
-// Extracted as a separate component for Separation of Concerns (SOC)
 function SoapBubbles() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -29,9 +42,8 @@ function SoapBubbles() {
     const parent = canvas.parentElement;
     if (!parent) return;
 
-    // Bubble config
     const bubbleCount = 35;
-    let bubbles: any[] = [];
+    let bubbles: Bubble[] = [];
     const pointer = { x: -9999, y: -9999, active: false };
 
     const resize = () => {
@@ -44,7 +56,7 @@ function SoapBubbles() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const createBubble = (spawnAtBottom = false) => {
+    const createBubble = (spawnAtBottom = false): Bubble => {
       const radius = Math.random() * 14 + 4;
       return {
         x: Math.random() * width,
@@ -64,13 +76,17 @@ function SoapBubbles() {
       bubbles = Array.from({ length: bubbleCount }, () => createBubble(false));
     };
 
-    const drawSoapBubble = (b: any) => {
+    const drawSoapBubble = (b: Bubble) => {
       ctx.save();
       ctx.translate(b.x, b.y);
 
       const bodyGrad = ctx.createRadialGradient(
-        -b.r * 0.25, -b.r * 0.25, b.r * 0.1,
-        0, 0, b.r
+        -b.r * 0.25,
+        -b.r * 0.25,
+        b.r * 0.1,
+        0,
+        0,
+        b.r
       );
       bodyGrad.addColorStop(0, `rgba(255, 255, 255, ${b.alpha * 0.12})`);
       bodyGrad.addColorStop(0.72, `rgba(186, 230, 253, ${b.alpha * 0.25})`);
@@ -87,7 +103,15 @@ function SoapBubbles() {
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.ellipse(-b.r * 0.34, -b.r * 0.34, b.r * 0.26, b.r * 0.14, -Math.PI / 4, 0, Math.PI * 2);
+      ctx.ellipse(
+        -b.r * 0.34,
+        -b.r * 0.34,
+        b.r * 0.26,
+        b.r * 0.14,
+        -Math.PI / 4,
+        0,
+        Math.PI * 2
+      );
       ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.85, b.alpha * 2.1)})`;
       ctx.fill();
 
@@ -174,41 +198,43 @@ function SoapBubbles() {
 export function HeroSlider({
   heroHeadline,
   heroSubheadline,
+  heroSlides,
 }: HeroSliderProps) {
+  const slides = heroSlides && heroSlides.length > 0 ? heroSlides : HERO_SLIDES;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const slide = HERO_SLIDES[index];
+
+  const activeIndex = index % slides.length;
+  const slide = slides[activeIndex];
 
   const displayHeadline =
-    index === 0 && heroHeadline?.trim() ? heroHeadline : slide.headline;
+    activeIndex === 0 && heroHeadline?.trim() ? heroHeadline : slide.headline;
   const displaySubheadline =
-    index === 0 && heroSubheadline?.trim()
+    activeIndex === 0 && heroSubheadline?.trim()
       ? heroSubheadline
       : slide.subheadline;
 
   const prevSlide = () =>
-    setIndex((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1));
+    setIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1));
   const nextSlide = () =>
-    setIndex((prev) => (prev === HERO_SLIDES.length - 1 ? 0 : prev + 1));
+    setIndex((prev) => (prev >= slides.length - 1 ? 0 : prev + 1));
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || slides.length <= 1) return;
     const interval = setInterval(() => {
-      setIndex((prev) => (prev === HERO_SLIDES.length - 1 ? 0 : prev + 1));
+      setIndex((prev) => (prev >= slides.length - 1 ? 0 : prev + 1));
     }, AUTO_ADVANCE_MS);
     return () => clearInterval(interval);
-  }, [paused]);
+  }, [paused, slides.length]);
 
   return (
     <section
       aria-label="Featured hygiene solutions"
       className="relative overflow-hidden bg-linear-to-br from-[#0f3d68] via-[#165b9c] to-[#0b2e4f] text-white"
     >
-      {/* Background Soap Bubbles Canvas */}
       <SoapBubbles />
 
       <div className="relative z-10 mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
-        {/* Left Content */}
         <div className="lg:col-span-7">
           <span className="inline-block rounded-md bg-(--color-eco) px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
             {slide.badge}
@@ -240,23 +266,22 @@ export function HeroSlider({
           </div>
         </div>
 
-        {/* Right Industrial Hygiene Photography Panel */}
-        {/* Added onMouseEnter/Leave here so it only pauses when hovering the image */}
-        <div 
+        <div
           className="lg:col-span-5"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
         >
           <div className="rounded-xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm sm:p-5">
             <div className="relative aspect-video w-full overflow-hidden rounded-md border border-white/15 bg-[#0b2e4f]/50 lg:aspect-4/3">
-              {HERO_SLIDES.map((s, i) => {
-                const isActive = i === index;
+              {slides.map((s, i) => {
+                const isActive = i === activeIndex;
                 return (
                   <Image
                     key={s.id}
                     src={s.imageSrc}
-                    alt={s.imageAlt}
+                    alt={s.imageAlt || s.headline}
                     fill
+                    unoptimized={s.imageSrc.startsWith("https://")}
                     priority={i === 0}
                     loading="eager"
                     sizes="(min-width: 1024px) 42vw, 100vw"
@@ -273,17 +298,16 @@ export function HeroSlider({
                 {slide.visualTag}
               </span>
               <span className="font-mono text-xs tabular-nums text-[#93c5fd]">
-                Slide {index + 1} / {HERO_SLIDES.length}
+                Slide {activeIndex + 1} / {slides.length}
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Manual Slider Controls */}
       <div className="relative z-10 mx-auto flex max-w-360 items-center justify-between border-t border-white/15 px-6 py-3 lg:px-8">
         <div className="flex items-center gap-2">
-          {HERO_SLIDES.map((s, i) => (
+          {slides.map((s, i) => (
             <button
               key={s.id}
               type="button"
@@ -291,7 +315,7 @@ export function HeroSlider({
               aria-label={`Go to slide ${i + 1}`}
               onClick={() => setIndex(i)}
               className={`h-2.5 rounded-full transition-all ${
-                i === index ? "w-8 bg-white" : "w-2.5 bg-white/40 hover:bg-white/70"
+                i === activeIndex ? "w-8 bg-white" : "w-2.5 bg-white/40 hover:bg-white/70"
               }`}
             />
           ))}

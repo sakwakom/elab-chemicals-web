@@ -1,11 +1,19 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  FlaskConical,
+  Leaf,
+  Ribbon,
+} from "lucide-react";
 import { CategoryCarousel } from "@/components/home/CategoryCarousel";
 import { HeroSlider } from "@/components/home/HeroSlider";
-import { WHY_CHOOSE_ELAB } from "@/components/home/home-data";
+import { WHY_CHOOSE_ELAB, type ValuePillar } from "@/components/home/home-data";
+import { PageShellSkeleton } from "@/components/ui/Skeleton";
 import {
   getServerNowMs,
   getSiteConfig,
@@ -35,6 +43,24 @@ function formatMonthYear(iso: string | null): string {
   if (!match) return "GUIDE";
   const month = MONTHS_UPPER[Number(match[2]) - 1] ?? match[2];
   return `${month} ${match[1]}`;
+}
+
+function PillarIcon({ id }: { id: ValuePillar["id"] }) {
+  switch (id) {
+    case "years":
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <Award className="h-5 w-5" aria-hidden="true" />
+          <span className="mt-0.5 font-mono text-[10px] font-extrabold">30+</span>
+        </div>
+      );
+    case "lab":
+      return <FlaskConical className="h-5 w-5" aria-hidden="true" />;
+    case "sla":
+      return <Ribbon className="h-5 w-5" aria-hidden="true" />;
+    case "three-es":
+      return <Leaf className="h-5 w-5" aria-hidden="true" />;
+  }
 }
 
 async function HomePageContent() {
@@ -72,22 +98,39 @@ async function HomePageContent() {
       <HeroSlider
         heroHeadline={siteConfig.heroHeadline}
         heroSubheadline={siteConfig.heroSubheadline}
+        heroSlides={siteConfig.heroSlides}
       />
 
       {/* 2. Modernized About Elab Split Section */}
       <section className="mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div className="lg:col-span-5">
-          <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-(--color-border) bg-(--color-surface-alt) p-6 text-center">
-            <span className="rounded-md bg-(--color-brand-navy) px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
-              THIKA PLANT &amp; QUALITY LAB
-            </span>
-            <p className="mt-4 text-base font-bold text-(--color-brand-navy)">
-              Serving East African Food, Hospitality &amp; Healthcare Since 1995
-            </p>
-            <p className="mt-1 text-sm text-(--color-muted)">
-              In-house titration, formulation &amp; hygiene compliance testing
-            </p>
-          </div>
+          {siteConfig.homeAboutImageUrl ? (
+            <div className="relative h-64 overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface-alt)">
+              <Image
+                src={siteConfig.homeAboutImageUrl}
+                alt={siteConfig.homeAboutImageAlt || "Elab Chemicals Thika plant"}
+                fill
+                unoptimized={siteConfig.homeAboutImageUrl.startsWith("https://")}
+                sizes="(min-width: 1024px) 40vw, 100vw"
+                className="object-cover"
+              />
+              <span className="absolute bottom-3 left-3 rounded-md bg-(--color-brand-navy)/90 px-3 py-1 text-xs font-bold tracking-wider text-white uppercase backdrop-blur-xs">
+                THIKA PLANT &amp; QUALITY LAB
+              </span>
+            </div>
+          ) : (
+            <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-(--color-border) bg-(--color-surface-alt) p-6 text-center">
+              <span className="rounded-md bg-(--color-brand-navy) px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">
+                THIKA PLANT &amp; QUALITY LAB
+              </span>
+              <p className="mt-4 text-base font-bold text-(--color-brand-navy)">
+                Serving East African Food, Hospitality &amp; Healthcare Since 1995
+              </p>
+              <p className="mt-1 text-sm text-(--color-muted)">
+                In-house titration, formulation &amp; hygiene compliance testing
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-7">
@@ -112,7 +155,7 @@ async function HomePageContent() {
       </section>
 
       {/* 3. Scrollable Photo-Driven Products & Services Carousel */}
-      <CategoryCarousel />
+      <CategoryCarousel categories={siteConfig.categories} />
 
       {/* 4. Why Choose Elab Split Bento Grid */}
       <section className="mx-auto grid max-w-360 items-start gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
@@ -142,8 +185,11 @@ async function HomePageContent() {
               key={item.title}
               className="flex items-start gap-4 rounded-xl border border-(--color-border) bg-(--color-surface) p-5"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-(--color-nav-active-bg) font-mono text-sm font-bold text-(--color-brand-blue)">
-                {item.tag}
+              <span
+                title={item.tag}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-(--color-nav-active-bg) text-(--color-brand-blue)"
+              >
+                <PillarIcon id={item.id} />
               </span>
               <div>
                 <h3 className="text-base font-bold text-(--color-text)">
@@ -200,32 +246,44 @@ async function HomePageContent() {
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-12">
-              {/* Left Card: Featured */}
               {featuredArticle && (
-                <article className="flex flex-col justify-between rounded-xl border border-(--color-border) bg-white p-5 lg:col-span-5">
+                <article className="flex flex-col justify-between overflow-hidden rounded-xl border border-(--color-border) bg-white lg:col-span-5">
                   <div>
-                    <span className="text-xs font-bold tracking-wider text-(--color-eco) uppercase">
-                      FEATURED · {formatMonthYear(featuredArticle.publishedAt)}
-                    </span>
-                    <h3 className="mt-2 text-base font-bold text-(--color-text)">
-                      {featuredArticle.title}
-                    </h3>
-                    <p className="mt-2 text-sm text-(--color-muted)">
-                      {featuredArticle.excerpt}
-                    </p>
+                    {featuredArticle.heroImageUrl && (
+                      <div className="relative h-44 w-full bg-(--color-surface-alt)">
+                        <Image
+                          src={featuredArticle.heroImageUrl}
+                          alt={featuredArticle.title}
+                          fill
+                          unoptimized={featuredArticle.heroImageUrl.startsWith("https://")}
+                          sizes="(min-width: 1024px) 40vw, 100vw"
+                          className="object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="p-5">
+                      <span className="text-xs font-bold tracking-wider text-(--color-eco) uppercase">
+                        FEATURED · {formatMonthYear(featuredArticle.publishedAt)}
+                      </span>
+                      <h3 className="mt-2 text-base font-bold text-(--color-text)">
+                        {featuredArticle.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-(--color-muted)">
+                        {featuredArticle.excerpt}
+                      </p>
+                      <Link
+                        href={`/news/${featuredArticle.slug}`}
+                        data-hint="Read featured technical guide"
+                        className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-(--color-brand-blue)"
+                      >
+                        Read Article
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </div>
                   </div>
-                  <Link
-                    href={`/news/${featuredArticle.slug}`}
-                    data-hint="Read featured technical guide"
-                    className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-(--color-brand-blue)"
-                  >
-                    Read Article
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
                 </article>
               )}
 
-              {/* Center Stack: 2 Latest */}
               <div className="space-y-4 lg:col-span-4">
                 {recentArticles.map((post) => {
                   const catLabel =
@@ -236,20 +294,33 @@ async function HomePageContent() {
                       key={post.id}
                       href={`/news/${post.slug}`}
                       data-hint="Read recent technical guide"
-                      className="block rounded-xl border border-(--color-border) bg-white p-4 hover:border-(--color-brand-blue)"
+                      className="flex items-center gap-3.5 rounded-xl border border-(--color-border) bg-white p-4 hover:border-(--color-brand-blue)"
                     >
-                      <p className="text-xs font-semibold text-(--color-muted)">
-                        {formatMonthYear(post.publishedAt)} · {catLabel}
-                      </p>
-                      <p className="mt-1 text-sm font-bold text-(--color-text)">
-                        {post.title}
-                      </p>
+                      {post.heroImageUrl && (
+                        <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-md bg-(--color-surface-alt)">
+                          <Image
+                            src={post.heroImageUrl}
+                            alt={post.title}
+                            fill
+                            unoptimized={post.heroImageUrl.startsWith("https://")}
+                            sizes="80px"
+                            className="object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-(--color-muted)">
+                          {formatMonthYear(post.publishedAt)} · {catLabel}
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-(--color-text)">
+                          {post.title}
+                        </p>
+                      </div>
                     </Link>
                   );
                 })}
               </div>
 
-              {/* Right Card: 60-Day Rolling Trending */}
               <aside className="rounded-xl border border-(--color-border) bg-white p-5 lg:col-span-3">
                 <p className="text-xs font-bold tracking-wider text-(--color-brand-navy) uppercase">
                   WHAT&apos;S TRENDING
@@ -282,13 +353,7 @@ async function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-360 px-6 py-12 text-sm text-(--color-muted)">
-          Loading Elab Chemicals Ltd...
-        </div>
-      }
-    >
+    <Suspense fallback={<PageShellSkeleton />}>
       <HomePageContent />
     </Suspense>
   );
