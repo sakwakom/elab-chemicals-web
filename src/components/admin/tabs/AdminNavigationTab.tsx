@@ -214,7 +214,7 @@ export function AdminNavigationTab({
             Site Menus, Sub-Menus, Category Photos &amp; Spotlights
           </h2>
           <p className="text-xs text-(--color-muted)">
-            Rename labels, edit links, add sub-menus &amp; sub-sub-menus, or swap carousel photos.
+            Edit any menu name, link, sub-menu, sub-sub-menu, or carousel photo inline—no need to delete.
           </p>
         </div>
         <button
@@ -546,7 +546,7 @@ export function AdminNavigationTab({
         </div>
       </div>
 
-      {/* 2. Category Carousel Photos & Spotlights */}
+      {/* 2. Editable Category Names, Descriptions, Carousel Photos & Spotlights */}
       <div className="space-y-4 rounded-xl border border-(--color-border) bg-white p-6">
         <h3 className="text-base font-bold text-(--color-text)">
           Categories, Carousel Photos &amp; Mega Menu Spotlights
@@ -566,9 +566,38 @@ export function AdminNavigationTab({
                 className="space-y-3 rounded-lg border border-(--color-border) bg-(--color-surface) p-4"
               >
                 <div className="grid items-center gap-3 md:grid-cols-12">
-                  <div className="md:col-span-4">
-                    <p className="text-sm font-bold text-(--color-text)">{cat.name}</p>
-                    <p className="font-mono text-[11px] text-(--color-muted)">
+                  <div className="space-y-1.5 md:col-span-4">
+                    <input
+                      type="text"
+                      aria-label={`Category name for ${cat.slug}`}
+                      value={cat.name}
+                      onChange={(e) =>
+                        onSiteConfigUpdated({
+                          ...siteConfig,
+                          categories: siteConfig.categories.map((c) =>
+                            c.slug === cat.slug ? { ...c, name: e.target.value } : c
+                          ),
+                        })
+                      }
+                      className="min-h-9 w-full rounded border border-(--color-border) bg-white px-2.5 text-sm font-bold text-(--color-text)"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`Category description for ${cat.slug}`}
+                      value={cat.description}
+                      onChange={(e) =>
+                        onSiteConfigUpdated({
+                          ...siteConfig,
+                          categories: siteConfig.categories.map((c) =>
+                            c.slug === cat.slug
+                              ? { ...c, description: e.target.value }
+                              : c
+                          ),
+                        })
+                      }
+                      className="min-h-8 w-full rounded border border-(--color-border) bg-white px-2.5 text-xs text-(--color-muted)"
+                    />
+                    <p className="font-mono text-[10px] text-(--color-muted)">
                       {cat.group} · /{cat.slug}
                     </p>
                   </div>

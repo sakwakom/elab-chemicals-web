@@ -22,6 +22,7 @@ interface HeaderProps {
   menuSpotlights?: MegaMenuSpotlightRule[];
   products?: ProductFactSheet[];
   publishedArticles?: EditorialArticle[];
+  codeOfConductPdfUrl?: string | null;
   primaryPhone?: string;
 }
 
@@ -42,6 +43,7 @@ export function Header({
   menuSpotlights,
   products,
   publishedArticles,
+  codeOfConductPdfUrl,
   primaryPhone = "+254705789408",
 }: HeaderProps) {
   const pathname = usePathname() ?? "/";
@@ -307,6 +309,7 @@ export function Header({
           menuSpotlights={menuSpotlights}
           products={products}
           publishedArticles={publishedArticles}
+          codeOfConductPdfUrl={codeOfConductPdfUrl}
           onNavigate={() => setOpenMenuId(null)}
           onMouseEnterPanel={cancelClose}
           onMouseLeavePanel={scheduleClose}

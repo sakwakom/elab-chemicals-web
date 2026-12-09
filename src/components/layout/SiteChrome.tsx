@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { QuoteBasketDrawer } from "@/components/rfq/QuoteBasketDrawer";
 import { PageViewBeacon } from "@/components/ui/PageViewBeacon";
+import { PrintBrandLayer } from "@/components/ui/PrintBrandLayer";
 import type { SiteConfig } from "@/features/admin/auth-store";
 import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
@@ -35,6 +36,11 @@ export function SiteChrome({
   return (
     <>
       <PageViewBeacon />
+      <PrintBrandLayer
+        logoUrl={siteConfig?.logoUrl}
+        primaryPhone={siteConfig?.primaryPhone}
+        primaryEmail={siteConfig?.primaryEmail}
+      />
       <Suspense
         fallback={
           <div className="h-18 border-b border-(--color-border) bg-(--color-bg)" />
@@ -47,6 +53,7 @@ export function SiteChrome({
           menuSpotlights={siteConfig?.menuSpotlights}
           products={products}
           publishedArticles={publishedArticles}
+          codeOfConductPdfUrl={siteConfig?.codeOfConductPdfUrl}
           primaryPhone={siteConfig?.primaryPhone}
         />
       </Suspense>

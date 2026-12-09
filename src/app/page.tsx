@@ -8,7 +8,6 @@ import {
   Award,
   FlaskConical,
   Leaf,
-  Ribbon,
 } from "lucide-react";
 import { CategoryCarousel } from "@/components/home/CategoryCarousel";
 import { HeroSlider } from "@/components/home/HeroSlider";
@@ -45,6 +44,40 @@ function formatMonthYear(iso: string | null): string {
   return `${month} ${match[1]}`;
 }
 
+function SlaSealIcon() {
+  return (
+    <svg
+      viewBox="0 0 36 36"
+      className="h-8 w-8"
+      fill="none"
+      aria-hidden="true"
+    >
+      {/* Serrated rosette seal matching SLA excellence badge */}
+      <path
+        d="M18 2.2l2.1 2.2 2.9-.9 1.1 2.8 3 .2-.1 3 2.7 1.3-1.2 2.8 1.9 2.3-2.1 2.1.8 2.9-2.7 1.2-.2 3-3-.1-1.3 2.7-2.8-1.1-2.2 2.1-2.2-2.1-2.8 1.1-1.3-2.7-3 .1-.2-3-2.7-1.2.8-2.9-2.1-2.1 1.9-2.3-1.2-2.8 2.7-1.3-.1-3 3-.2 1.1-2.8 2.9.9L18 2.2z"
+        fill="currentColor"
+      />
+      <circle cx="18" cy="18" r="11.5" stroke="#ffffff" strokeWidth="1.2" />
+      {/* Three stars */}
+      <path
+        d="M12.5 11.2l.5 1.1 1.2.2-.9.8.2 1.2-1-.6-1 .6.2-1.2-.9-.8 1.2-.2.5-1.1zM18 9.6l.6 1.2 1.3.2-.9.9.2 1.3-1.2-.6-1.2.6.2-1.3-.9-.9 1.3-.2.6-1.2zM23.5 11.2l.5 1.1 1.2.2-.9.8.2 1.2-1-.6-1 .6.2-1.2-.9-.8 1.2-.2.5-1.1z"
+        fill="#ffffff"
+      />
+      <text
+        x="18"
+        y="22.8"
+        textAnchor="middle"
+        fill="#ffffff"
+        fontSize="7.4"
+        fontWeight="800"
+        fontFamily="ui-sans-serif, system-ui, sans-serif"
+      >
+        SLA
+      </text>
+    </svg>
+  );
+}
+
 function PillarIcon({ id }: { id: ValuePillar["id"] }) {
   switch (id) {
     case "years":
@@ -57,7 +90,7 @@ function PillarIcon({ id }: { id: ValuePillar["id"] }) {
     case "lab":
       return <FlaskConical className="h-5 w-5" aria-hidden="true" />;
     case "sla":
-      return <Ribbon className="h-5 w-5" aria-hidden="true" />;
+      return <SlaSealIcon />;
     case "three-es":
       return <Leaf className="h-5 w-5" aria-hidden="true" />;
   }

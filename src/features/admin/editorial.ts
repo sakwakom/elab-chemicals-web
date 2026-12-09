@@ -279,3 +279,36 @@ export function applyIdempotentSocialPublish(
     shouldBroadcastSocial: true,
   };
 }
+
+/** Permalink Resolution: matches exact active slug or legacy redirect slug. */
+export function resolveArticleBySlugOrLegacy(
+  articles: EditorialArticle[],
+  slug: string
+): { article: EditorialArticle; isLegacyRedirect: boolean } | undefined {
+  const exact = articles.find((a) => a.slug === slug);
+  if (exact) return { article: exact, isLegacyRedirect: false };
+
+  const legacy = articles.find((a) => a.legacySlugs?.includes(slug));
+  if (legacy) return { article: legacy, isLegacyRedirect: true };
+
+  return undefined;
+}
+
+/** Preserves old slug in `legacySlugs` when an article's slug is renamed. */
+export function mergeArticleLegacySlugs(
+  existing: Pick<EditorialArticle, "slug" | "legacySlugs"> | undefined,
+  incoming: EditorialArticle
+): EditorialArticle {
+  const legacySet = new Set<string>([
+    ...(existing?.legacySlugs ?? []),
+    ...(incoming.legacySlugs ?? []),
+  ]);
+  if (existing && existing.slug !== incoming.slug) {
+    legacySet.add(existing.slug);
+  }
+  legacySet.delete(incoming.slug);
+  return {
+    ...incoming,
+    legacySlugs: Array.from(legacySet),
+  };
+}

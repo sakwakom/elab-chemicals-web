@@ -18,18 +18,40 @@ import { CodeOfConductReader } from "@/components/about/CodeOfConductReader";
 import { PageShellSkeleton } from "@/components/ui/Skeleton";
 import { getSiteConfig } from "@/features/admin/auth-store";
 
-export const metadata: Metadata = {
-  title: "About Us & Code of Conduct | Elab Chemicals Ltd",
-  description:
-    "Over 30 years serving food & beverage processors, hospitality, healthcare, drilling, and institutions with Effective, Economical & Environmentally Friendly hygiene solutions.",
-  openGraph: {
-    title: "About Elab Chemicals Ltd — Precision Chemistry & 3Es",
+export async function generateMetadata(): Promise<Metadata> {
+  const siteConfig = getSiteConfig();
+  const ogImg =
+    siteConfig.aboutStoryImageUrl ||
+    siteConfig.aboutHeroImageUrl ||
+    siteConfig.homeAboutImageUrl ||
+    "/api/og/site?topic=about";
+
+  return {
+    title: "About Us & Code of Conduct | Elab Chemicals Ltd",
     description:
-      "Purpose, Vision, 7 Core Principles, WHY ELAB, and our 17-Principle Code of Conduct.",
-    type: "website",
-    siteName: "Elab Chemicals Ltd",
-  },
-};
+      "Over 30 years serving food & beverage processors, hospitality, healthcare, drilling, and institutions with Effective, Economical & Environmentally Friendly hygiene solutions.",
+    openGraph: {
+      title: "About Elab Chemicals Ltd — Precision Chemistry & 3Es",
+      description:
+        "Purpose, Vision, 7 Core Principles, WHY ELAB, and our 17-Principle Code of Conduct.",
+      type: "website",
+      siteName: "Elab Chemicals Ltd",
+      images: [
+        {
+          url: ogImg,
+          alt: siteConfig.aboutStoryImageAlt || "About Elab Chemicals Ltd",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "About Elab Chemicals Ltd — Precision Chemistry & 3Es",
+      description:
+        "Purpose, Vision, 7 Core Principles, and our 17-Principle Code of Conduct.",
+      images: [ogImg],
+    },
+  };
+}
 
 const SEVEN_PRINCIPLES = [
   "We manage our operations with care to ensure good health of our people, their safety and developments",
@@ -74,7 +96,7 @@ async function AboutPageContent() {
 
   return (
     <div>
-      {/* 1. WHO WE ARE — Blue Background Section (Exact PDF Text Left, Team/Office Photo Right) */}
+      {/* 1. WHO WE ARE — Blue Background Section */}
       <section className="bg-(--color-brand-navy) text-white">
         <div className="mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
           <div className="lg:col-span-7">
@@ -144,7 +166,7 @@ async function AboutPageContent() {
         </div>
       </section>
 
-      {/* 2. Purpose & Values + Vision + All 7 Principles (Exact PDF Wording) */}
+      {/* 2. Purpose & Values + Vision + All 7 Principles */}
       <section className="mx-auto max-w-360 px-6 py-12 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
@@ -201,7 +223,6 @@ async function AboutPageContent() {
 
       {/* 3. Tagline Hero Banner + Overlapping Credibility Cards + WHY ELAB & THE WAY WE WORK */}
       <section className="bg-(--color-surface) pb-14">
-        {/* Tagline Hero */}
         <div className="relative overflow-hidden bg-linear-to-r from-[#0c3254] via-[#134a7a] to-[#165b9c] text-white">
           {siteConfig.aboutHeroImageUrl && (
             <Image
@@ -236,7 +257,6 @@ async function AboutPageContent() {
           </div>
         </div>
 
-        {/* Overlapping 2-Column Credibility Cards */}
         <div className="relative z-20 mx-auto -mt-12 grid max-w-360 gap-6 px-6 md:grid-cols-2 lg:px-8">
           <div className="rounded-2xl border border-(--color-border) bg-white p-6 shadow-md">
             <div className="flex items-start gap-4">
@@ -304,7 +324,6 @@ async function AboutPageContent() {
           </div>
         </div>
 
-        {/* Split Section: WHY ELAB & THE WAY WE WORK */}
         <div className="mx-auto mt-12 grid max-w-360 items-start gap-8 px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-5">
             <h2 className="text-2xl font-extrabold tracking-tight text-(--color-brand-navy)">

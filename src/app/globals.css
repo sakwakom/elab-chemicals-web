@@ -42,8 +42,26 @@ body {
   .no-print {
     display: none !important;
   }
+
   body {
     background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-only-letterhead {
+    display: flex !important;
+  }
+
+  .print-only-watermark {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    pointer-events: none !important;
+    z-index: 40 !important;
+    opacity: 0.3 !important;
   }
 }
 

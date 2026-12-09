@@ -10,9 +10,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Share2,
   X,
 } from "lucide-react";
+import { ShareMenu } from "@/components/ui/ShareMenu";
 import {
   CONDUCT_GROUPS,
   CONDUCT_PREAMBLE,
@@ -74,15 +74,6 @@ export function CodeOfConductReader({
     } catch {
       setCopiedLink(false);
     }
-  };
-
-  const handleShareWhatsApp = () => {
-    const text = `Elab Chemicals Ltd — Official Code of Conduct Policy: ${getShareUrl()}`;
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
   };
 
   return (
@@ -153,7 +144,7 @@ export function CodeOfConductReader({
                   })}
                 </nav>
 
-                <div className="mt-5 rounded-md bg-white p-3.5 text-xs border border-(--color-border)">
+                <div className="mt-5 rounded-md border border-(--color-border) bg-white p-3.5 text-xs">
                   <p className="font-bold text-(--color-brand-navy)">
                     Ethics &amp; Compliance Desk
                   </p>
@@ -182,7 +173,6 @@ export function CodeOfConductReader({
               />
             </div>
 
-            {/* Introduction & Guiding Rules */}
             {!filterText && (
               <div
                 id="conduct-intro"
@@ -227,7 +217,6 @@ export function CodeOfConductReader({
               </div>
             )}
 
-            {/* Pacer-Inspired Hover & Click Collapsible Principles */}
             {filteredPrinciples.length === 0 ? (
               <div className="rounded-xl border border-(--color-border) bg-(--color-surface) p-8 text-center text-sm text-(--color-muted)">
                 No Code of Conduct principles matched &ldquo;{rawFilter}&rdquo;.
@@ -304,7 +293,7 @@ export function CodeOfConductReader({
               {CONDUCT_PREAMBLE.closingCommitment}
             </p>
 
-            {/* View-Only & Shareable Official Code of Conduct PDF Card */}
+            {/* View-Only & Multi-Channel Shareable Official Code of Conduct Policy Card */}
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-(--color-brand-blue)/40 bg-(--color-surface) p-5">
               <div>
                 <p className="text-xs font-bold tracking-wider text-(--color-brand-navy) uppercase">
@@ -315,8 +304,8 @@ export function CodeOfConductReader({
                 </p>
                 <p className="text-xs text-(--color-muted)">
                   {pdfUrl
-                    ? "Open to read inline or share via link with rich Open Graph preview."
-                    : "Upload the official PDF in Admin Site & Branches to enable inline reading."}
+                    ? "Open to read inline or share via WhatsApp, Email & Socials."
+                    : "All 17 principles are published above for review. Share this policy link or contact our Compliance Desk for a certified copy."}
                 </p>
               </div>
 
@@ -352,22 +341,19 @@ export function CodeOfConductReader({
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleShareWhatsApp}
-                  data-hint="Share Code of Conduct on WhatsApp"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--color-eco) bg-white px-3.5 text-xs font-bold text-(--color-eco)"
-                >
-                  <Share2 className="h-4 w-4" aria-hidden="true" />
-                  Share
-                </button>
+                <ShareMenu
+                  title="Elab Chemicals Ltd — Official Code of Conduct Policy"
+                  excerpt="Read Elab Chemicals Limited's 17-Principle Code of Conduct Policy."
+                  url={getShareUrl()}
+                  variant="dropdown"
+                />
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* View-Only Inline PDF Modal (No Download Button, Toolbar Hidden) */}
+      {/* View-Only Inline PDF Modal (No Download Button) */}
       {pdfModalOpen && pdfUrl && (
         <div
           role="dialog"

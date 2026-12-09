@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, FileText, Printer, Share2, X } from "lucide-react";
+import { Check, Copy, FileText, Printer, X } from "lucide-react";
+import { ShareMenu } from "@/components/ui/ShareMenu";
 
 interface FactSheetActionsProps {
   productName: string;
@@ -23,15 +24,6 @@ export function FactSheetActions({
     } catch {
       setCopied(false);
     }
-  };
-
-  const handleShareWhatsApp = () => {
-    const text = `${productName} — Elab Technical Fact Sheet: ${window.location.href}`;
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
   };
 
   return (
@@ -56,15 +48,10 @@ export function FactSheetActions({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={handleShareWhatsApp}
-          data-hint="Share this product sheet on WhatsApp"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--color-eco) bg-white px-3.5 text-sm font-semibold text-(--color-eco) hover:bg-(--color-surface)"
-        >
-          <Share2 className="h-4 w-4" aria-hidden="true" />
-          Share
-        </button>
+        <ShareMenu
+          title={`${productName} — Elab Technical Fact Sheet`}
+          variant="dropdown"
+        />
 
         <button
           type="button"

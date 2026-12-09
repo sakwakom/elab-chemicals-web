@@ -330,6 +330,7 @@ function CatalogueInner({
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((product) => {
                 const activePack = cardPackChoices[product.slug] ?? product.packSizes[0];
+                const productHref = `/products/${product.slug}`;
                 return (
                   <article
                     key={product.slug}
@@ -341,6 +342,7 @@ function CatalogueInner({
                         images={product.imageUrls ?? []}
                         altBase={product.imageAlt || product.canonicalName}
                         code={product.code}
+                        href={productHref}
                         variant="card"
                       />
 
@@ -354,7 +356,12 @@ function CatalogueInner({
                       </div>
 
                       <h2 className="mt-2.5 text-base font-bold text-(--color-text)">
-                        {product.canonicalName}
+                        <Link
+                          href={productHref}
+                          className="hover:text-(--color-brand-blue) hover:underline"
+                        >
+                          {product.canonicalName}
+                        </Link>
                       </h2>
                       {product.searchAliases.length > 0 && (
                         <p className="mt-0.5 text-xs text-(--color-muted)">
@@ -424,7 +431,7 @@ function CatalogueInner({
                         Add to Quote Basket
                       </button>
                       <Link
-                        href={`/products/${product.slug}`}
+                        href={productHref}
                         data-hint="Open full specs and data sheet"
                         className="inline-flex min-h-11 items-center justify-center rounded-md border border-(--color-border) bg-white px-4 text-sm font-semibold text-(--color-brand-navy) hover:border-(--color-brand-blue)"
                       >

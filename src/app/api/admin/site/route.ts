@@ -7,6 +7,7 @@ import {
   updateSiteConfig,
 } from "@/features/admin/auth-store";
 import { isSafeMediaUrl } from "@/features/admin/editorial";
+import { hasCapability, type RbacActor } from "@/features/admin/rbac";
 import { extractGoogleMapEmbedUrl } from "@/features/media/validation";
 
 const safeUrlOrEmpty = z
@@ -86,6 +87,14 @@ const SpotlightSchema = z.object({
   targetSlug: z.string().trim().min(1),
 });
 
+const QuoteContactsPatchSchema = z
+  .object({
+    primaryPhone: z.string().trim().min(5).max(40).optional(),
+    primaryEmail: z.string().trim().email().optional(),
+    whatsappNumber: z.string().trim().min(7).max(20).optional(),
+  })
+  .strict();
+
 const SiteConfigPatchSchema = z
   .object({
     logoUrl: safeUrlOrEmpty.optional(),
@@ -113,12 +122,52 @@ const SiteConfigPatchSchema = z
 
 export async function PATCH(request: Request) {
   const session = await getAdminSession();
-  if (!session || session.role !== "super_admin") {
+  if (!session) {
+    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
+  }
+
+  const actor: RbacActor = {
+    role: session.role,
+    status: "ACTIVE",
+    permissions: session.permissions,
+  };
+  const canEditQuoteContacts =
+    session.role === "super_admin" || hasCapability(actor, "quotes:handle");
+
+  if (!canEditQuoteContacts) {
     return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
   }
 
   try {
     const body: unknown = await request.json();
+
+    if (session.role !== "super_admin") {
+      const staffParsed = QuoteContactsPatchSchema.safeParse(body);
+      if (!staffParsed.success) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "Staff quote handlers can only update Quote Desk phone, WhatsApp, and email.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const updated = updateSiteConfig(staffParsed.data);
+      recordUserActivity({
+        actorEmail: session.email,
+        actorName: session.name,
+        actorRole: session.role,
+        action: "UPDATED_QUOTE_CONTACTS",
+        target: `${updated.whatsappNumber} / ${updated.primaryEmail}`,
+      });
+      revalidatePath("/");
+      revalidatePath("/products");
+      revalidatePath("/contact");
+      return NextResponse.json({ ok: true, siteConfig: updated });
+    }
+
     const parsed = SiteConfigPatchSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -132,7 +181,6 @@ export async function PATCH(request: Request) {
 
     const patchData = { ...parsed.data };
 
-    // Normalize & validate any pasted Google Maps <iframe> snippets on branches
     if (patchData.branches) {
       const normalizedBranches = [];
       for (const br of patchData.branches) {
@@ -168,6 +216,7 @@ export async function PATCH(request: Request) {
 
     revalidatePath("/");
     revalidatePath("/about");
+    revalidatePath("/code-of-conduct");
     revalidatePath("/products");
     revalidatePath("/contact");
     return NextResponse.json({ ok: true, siteConfig: updated });

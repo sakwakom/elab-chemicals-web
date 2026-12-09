@@ -7,6 +7,8 @@ import {
   ArrowDownToLine,
   ArrowRight,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Cog,
   Droplets,
@@ -31,7 +33,53 @@ import { MEGA_MENUS, type MegaMenuSpotlight, type NavIconName } from "./navigati
 
 interface ResolvedSpotlight extends MegaMenuSpotlight {
   imageUrl?: string;
+  isCodeOfConduct?: boolean;
 }
+
+const CODE_OF_CONDUCT_PREVIEW_PAGES = [
+  {
+    page: 1,
+    heading: "CODE OF CONDUCT POLICY",
+    subheading: "FOR ELAB CHEMICALS LIMITED",
+    body: "Email: info@elabchemicals.com · Version 1: 30th July 2022",
+  },
+  {
+    page: 2,
+    heading: "Table of Content",
+    subheading: "Introduction, Guiding Principles & Principles 1–17",
+    body: "Covers Honesty, HSE, Antitrust, Anti-Corruption, Conflicts of Interest, Confidentiality, Sanctions & Reporting.",
+  },
+  {
+    page: 3,
+    heading: "Introduction & Guiding Principles",
+    subheading: "Responsibility & Accountability",
+    body: "Each day we work to build a stronger Elab through honesty, safety, and strict legal compliance.",
+  },
+  {
+    page: 4,
+    heading: "Principles 1–5",
+    subheading: "Integrity, Equal Opportunity, HSE & Anti-Corruption",
+    body: "Zero tolerance for corruption; accident-free, environmentally safe workplace.",
+  },
+  {
+    page: 5,
+    heading: "Principles 6–10",
+    subheading: "Financial Reporting, Gifts & Conflicts of Interest",
+    body: "Prohibits soliciting advantages; nominal gifts below Ksh 5,000 rule; written conflict declarations.",
+  },
+  {
+    page: 6,
+    heading: "Principles 11–15",
+    subheading: "Proprietary Info, Company Assets & Compliance",
+    body: "Safeguarding formulations, personal data privacy, and signed Principle declarations.",
+  },
+  {
+    page: 7,
+    heading: "Principles 16–17",
+    subheading: "Sanctions & Protected Reporting",
+    body: "Confidential reporting mechanisms with strict non-retaliation protection.",
+  },
+];
 
 function MenuItemIcon({ name, active }: { name?: string; active: boolean }) {
   const className = `h-4.5 w-4.5 shrink-0 ${
@@ -77,6 +125,10 @@ function resolveSpotlight(params: {
   products?: ProductFactSheet[];
   publishedArticles?: EditorialArticle[];
 }): ResolvedSpotlight {
+  const isCodeOfConduct =
+    params.subItem.id === "code-of-conduct" ||
+    params.subItem.href.includes("code-of-conduct");
+
   const rule = params.menuSpotlights?.find(
     (m) => m.categorySlug === params.subItem.id
   );
@@ -93,6 +145,7 @@ function resolveSpotlight(params: {
           pills: prod.packSizes.slice(0, 3),
           href: `/products/${prod.slug}`,
           imageUrl: prod.imageUrls?.[0],
+          isCodeOfConduct,
         };
       }
     } else if (rule.type === "article") {
@@ -107,15 +160,16 @@ function resolveSpotlight(params: {
           pills: art.tags.slice(0, 2).map((t) => `#${t}`),
           href: `/news/${art.slug}`,
           imageUrl: art.heroImageUrl,
+          isCodeOfConduct,
         };
       }
     }
   }
 
-  // Try matching a product in that category if static fallback exists
-  const matchingProd = params.products?.find(
-    (p) => p.categoryId === params.subItem.id && p.featuredForMenu
-  ) ?? params.products?.find((p) => p.categoryId === params.subItem.id);
+  const matchingProd =
+    params.products?.find(
+      (p) => p.categoryId === params.subItem.id && p.featuredForMenu
+    ) ?? params.products?.find((p) => p.categoryId === params.subItem.id);
 
   if (params.fallback) {
     const cleanHref =
@@ -130,6 +184,7 @@ function resolveSpotlight(params: {
       ...params.fallback,
       href: cleanHref,
       imageUrl: prodImg,
+      isCodeOfConduct,
     };
   }
 
@@ -143,19 +198,21 @@ function resolveSpotlight(params: {
       pills: matchingProd.packSizes.slice(0, 3),
       href: `/products/${matchingProd.slug}`,
       imageUrl: matchingProd.imageUrls?.[0],
+      isCodeOfConduct,
     };
   }
 
   return {
     type: "article",
-    badge: "ELAB SOLUTIONS",
+    badge: isCodeOfConduct ? "POLICY PDF" : "ELAB SOLUTIONS",
     title: params.subItem.label,
-    codeOrMeta: "INFO",
+    codeOrMeta: isCodeOfConduct ? "7 PAGES" : "INFO",
     summary:
       params.subItem.description ||
       "Explore Elab Chemicals formulations and hygiene programs.",
-    pills: ["3Es", "Kenya"],
+    pills: isCodeOfConduct ? ["17 Principles", "Read-Only"] : ["3Es", "Kenya"],
     href: params.subItem.href,
+    isCodeOfConduct,
   };
 }
 
@@ -164,6 +221,7 @@ interface MegaMenuProps {
   menuSpotlights?: MegaMenuSpotlightRule[];
   products?: ProductFactSheet[];
   publishedArticles?: EditorialArticle[];
+  codeOfConductPdfUrl?: string | null;
   onNavigate: () => void;
   onMouseEnterPanel: () => void;
   onMouseLeavePanel: () => void;
@@ -174,6 +232,7 @@ export function MegaMenu({
   menuSpotlights,
   products,
   publishedArticles,
+  codeOfConductPdfUrl,
   onNavigate,
   onMouseEnterPanel,
   onMouseLeavePanel,
@@ -215,8 +274,12 @@ export function MegaMenu({
     flatEntries.find((e) => e.item.id === "cip-sip-sanitizers") ?? flatEntries[0];
 
   const [activeId, setActiveId] = useState<string>(defaultEntry?.item.id ?? "");
+  const [pdfPage, setPdfPage] = useState(1);
+
   const currentEntry =
     flatEntries.find((e) => e.item.id === activeId) ?? defaultEntry;
+  const pageData =
+    CODE_OF_CONDUCT_PREVIEW_PAGES[pdfPage - 1] ?? CODE_OF_CONDUCT_PREVIEW_PAGES[0];
 
   return (
     <div
@@ -226,35 +289,10 @@ export function MegaMenu({
       className="absolute inset-x-0 top-full z-50 border-b border-(--color-border) bg-(--color-bg)"
       style={{ boxShadow: "var(--shadow-lg)" }}
     >
-      <div className="mx-auto grid max-w-360 grid-cols-12 gap-6 px-6 py-8">
-        {/* Left Editorial Column */}
-        <div className="col-span-3 flex flex-col justify-between rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
-          <div>
-            <p className="text-xs font-bold tracking-wider text-(--color-brand-blue) uppercase">
-              {menuItem.eyebrow || menuItem.label}
-            </p>
-            <h2 className="mt-2 text-2xl font-bold text-(--color-text)">
-              {menuItem.label}
-            </h2>
-            <p className="mt-3 text-sm text-(--color-muted)">
-              {menuItem.summary ||
-                "Formulated for food processors, dairy plants, hospitality, healthcare, and industrial water systems."}
-            </p>
-          </div>
-          <Link
-            href={menuItem.ctaHref || menuItem.href}
-            onClick={onNavigate}
-            data-hint="Open full section overview"
-            className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-(--color-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--color-primary-hover)"
-          >
-            {menuItem.ctaLabel || `Explore ${menuItem.label}`}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        {/* Middle Link Columns + Sub-Sub-Menus */}
+      <div className="mx-auto grid max-w-360 grid-cols-12 gap-8 px-6 py-8">
+        {/* Menu Link Columns + Sub-Sub-Menus (Expanded cleanly without redundant left box) */}
         <div
-          className={`col-span-6 grid gap-6 ${
+          className={`col-span-8 grid gap-8 ${
             groups.length > 1 ? "grid-cols-2" : "grid-cols-1"
           }`}
         >
@@ -271,8 +309,14 @@ export function MegaMenu({
                       <Link
                         href={item.href}
                         data-hint="Preview featured solution for this division"
-                        onMouseEnter={() => setActiveId(item.id)}
-                        onFocus={() => setActiveId(item.id)}
+                        onMouseEnter={() => {
+                          setActiveId(item.id);
+                          setPdfPage(1);
+                        }}
+                        onFocus={() => {
+                          setActiveId(item.id);
+                          setPdfPage(1);
+                        }}
                         onClick={onNavigate}
                         className={`flex min-h-12 items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
                           isActive
@@ -302,13 +346,13 @@ export function MegaMenu({
                       </Link>
 
                       {item.children && item.children.length > 0 && (
-                        <div className="mt-1 flex flex-wrap gap-1.5 pl-9">
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 pl-9">
                           {item.children.map((sub) => (
                             <Link
                               key={sub.id}
                               href={sub.href}
                               onClick={onNavigate}
-                              className="rounded border border-(--color-border) bg-(--color-surface) px-2 py-0.5 text-[11px] font-medium text-(--color-brand-navy) hover:border-(--color-brand-blue) hover:bg-(--color-nav-active-bg)"
+                              className="rounded border border-(--color-border) bg-(--color-surface) px-2.5 py-0.5 text-[11px] font-medium text-(--color-brand-navy) hover:border-(--color-brand-blue) hover:bg-(--color-nav-active-bg)"
                             >
                               {sub.label}
                             </Link>
@@ -323,71 +367,161 @@ export function MegaMenu({
           ))}
         </div>
 
-        {/* Right Dynamic Visual Spotlight (Real Photo + Fallback) */}
+        {/* Right Dynamic Spotlight (Product Photo or Code of Conduct PDF Page 1 + Next/Prev) */}
         {currentEntry && (
-          <div className="col-span-3 flex flex-col justify-between rounded-xl border border-(--color-border) bg-(--color-surface) p-5">
-            <div>
-              <div className="relative flex h-36 flex-col items-center justify-center overflow-hidden rounded-md bg-(--color-nav-active-bg)">
-                {currentEntry.preview.imageUrl ? (
-                  <Image
-                    src={currentEntry.preview.imageUrl}
-                    alt={currentEntry.preview.title}
-                    fill
-                    unoptimized={currentEntry.preview.imageUrl.startsWith("https://")}
-                    sizes="280px"
-                    className="object-cover"
-                  />
-                ) : currentEntry.preview.type === "article" ? (
-                  <span className="rounded bg-(--color-eco) px-3 py-1 text-xs font-bold text-white">
-                    {currentEntry.preview.badge}
-                  </span>
-                ) : (
-                  <div className="flex h-24 w-20 flex-col items-center justify-center rounded-lg border-2 border-(--color-brand-navy) bg-white shadow-sm">
-                    <div className="w-full bg-(--color-brand-blue) px-1 py-1.5 text-center text-[10px] font-extrabold text-white">
-                      {currentEntry.preview.title.toUpperCase()}
+          <div className="col-span-4 flex flex-col justify-between rounded-xl border border-(--color-border) bg-(--color-surface) p-5">
+            {currentEntry.preview.isCodeOfConduct ? (
+              <div>
+                <div className="overflow-hidden rounded-lg border border-(--color-border) bg-white shadow-xs">
+                  {codeOfConductPdfUrl ? (
+                    <div className="h-48 w-full bg-white">
+                      <iframe
+                        key={pdfPage}
+                        src={`${codeOfConductPdfUrl}#page=${pdfPage}&toolbar=0&navpanes=0&scrollbar=0`}
+                        title={`Code of Conduct PDF Page ${pdfPage}`}
+                        className="pointer-events-none h-full w-full border-0"
+                      />
                     </div>
-                    <span className="mt-1.5 font-mono text-[10px] font-semibold text-(--color-brand-navy)">
-                      {currentEntry.preview.codeOrMeta}
+                  ) : (
+                    <div className="flex h-48 flex-col justify-between p-4">
+                      <div className="flex items-center justify-between border-b border-(--color-brand-blue)/40 pb-2">
+                        <span className="font-mono text-[10px] font-extrabold text-(--color-brand-navy)">
+                          ELAB CHEMICALS LTD
+                        </span>
+                        <span className="rounded bg-(--color-nav-active-bg) px-1.5 py-0.5 font-mono text-[10px] font-bold text-(--color-brand-blue)">
+                          pg. {pageData.page}
+                        </span>
+                      </div>
+                      <div className="my-auto text-center">
+                        <p className="text-xs font-extrabold tracking-wide text-(--color-brand-blue) uppercase">
+                          {pageData.heading}
+                        </p>
+                        <p className="mt-1 text-[11px] font-bold text-(--color-text)">
+                          {pageData.subheading}
+                        </p>
+                        <p className="mt-2 line-clamp-3 text-[11px] text-(--color-muted)">
+                          {pageData.body}
+                        </p>
+                      </div>
+                      <p className="text-center font-mono text-[10px] text-(--color-muted)">
+                        info@elabchemicals.com
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Page 1 / Next Controls */}
+                  <div className="flex items-center justify-between border-t border-(--color-border) bg-(--color-surface) px-3 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPdfPage((p) => (p <= 1 ? 7 : p - 1))}
+                      data-hint="Previous policy page"
+                      className="inline-flex items-center gap-0.5 rounded px-2 py-1 text-[11px] font-semibold text-(--color-brand-navy) hover:bg-white"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Prev
+                    </button>
+                    <span className="font-mono text-[11px] font-bold text-(--color-muted)">
+                      Page {pdfPage} / 7
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setPdfPage((p) => (p >= 7 ? 1 : p + 1))}
+                      data-hint="Next policy page"
+                      className="inline-flex items-center gap-0.5 rounded px-2 py-1 text-[11px] font-semibold text-(--color-brand-navy) hover:bg-white"
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
 
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <h3 className="text-base font-bold text-(--color-text)">
-                  {currentEntry.preview.title}
-                </h3>
-                <span className="rounded-sm bg-(--color-surface-alt) px-2 py-0.5 font-mono text-xs font-semibold text-(--color-brand-navy)">
-                  {currentEntry.preview.codeOrMeta}
-                </span>
-              </div>
-              <p className="mt-2 line-clamp-3 text-sm text-(--color-muted)">
-                {currentEntry.preview.summary}
-              </p>
-
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {currentEntry.preview.pills.map((pill) => (
-                  <span
-                    key={pill}
-                    className="rounded-sm border border-(--color-border) bg-white px-2 py-0.5 font-mono text-xs tabular-nums text-(--color-text)"
-                  >
-                    {pill}
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-(--color-text)">
+                    Code of Conduct Policy
+                  </h3>
+                  <span className="rounded-sm bg-(--color-surface-alt) px-2 py-0.5 font-mono text-xs font-semibold text-(--color-brand-navy)">
+                    17 PRINCIPLES
                   </span>
-                ))}
+                </div>
+                <p className="mt-1.5 text-xs text-(--color-muted)">
+                  Preview pages above or open the full interactive Code of Conduct
+                  and read-only PDF policy.
+                </p>
               </div>
-            </div>
+            ) : (
+              <div>
+                <div className="relative flex h-40 flex-col items-center justify-center overflow-hidden rounded-md bg-(--color-nav-active-bg)">
+                  {currentEntry.preview.imageUrl ? (
+                    <Image
+                      src={currentEntry.preview.imageUrl}
+                      alt={currentEntry.preview.title}
+                      fill
+                      unoptimized={currentEntry.preview.imageUrl.startsWith("https://")}
+                      sizes="340px"
+                      className="object-cover"
+                    />
+                  ) : currentEntry.preview.type === "article" ? (
+                    <span className="rounded bg-(--color-eco) px-3 py-1 text-xs font-bold text-white">
+                      {currentEntry.preview.badge}
+                    </span>
+                  ) : (
+                    <div className="flex h-24 w-20 flex-col items-center justify-center rounded-lg border-2 border-(--color-brand-navy) bg-white shadow-sm">
+                      <div className="w-full bg-(--color-brand-blue) px-1 py-1.5 text-center text-[10px] font-extrabold text-white">
+                        {currentEntry.preview.title.toUpperCase()}
+                      </div>
+                      <span className="mt-1.5 font-mono text-[10px] font-semibold text-(--color-brand-navy)">
+                        {currentEntry.preview.codeOrMeta}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-(--color-text)">
+                    {currentEntry.preview.title}
+                  </h3>
+                  <span className="rounded-sm bg-(--color-surface-alt) px-2 py-0.5 font-mono text-xs font-semibold text-(--color-brand-navy)">
+                    {currentEntry.preview.codeOrMeta}
+                  </span>
+                </div>
+                <p className="mt-2 line-clamp-3 text-sm text-(--color-muted)">
+                  {currentEntry.preview.summary}
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {currentEntry.preview.pills.map((pill) => (
+                    <span
+                      key={pill}
+                      className="rounded-sm border border-(--color-border) bg-white px-2 py-0.5 font-mono text-xs tabular-nums text-(--color-text)"
+                    >
+                      {pill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <Link
-              href={currentEntry.preview.href}
+              href={
+                currentEntry.preview.isCodeOfConduct
+                  ? "/about#code-of-conduct"
+                  : currentEntry.preview.href
+              }
               onClick={onNavigate}
               data-hint={
-                currentEntry.preview.type === "article"
+                currentEntry.preview.isCodeOfConduct
+                  ? "Open full Code of Conduct reader"
+                  : currentEntry.preview.type === "article"
                   ? "Read featured technical guide"
                   : "Open product specs and pricing"
               }
               className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-(--color-brand-blue) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--color-primary)"
             >
-              {currentEntry.preview.type === "article" ? "Read Article" : "Get It Today"}
+              {currentEntry.preview.isCodeOfConduct
+                ? "Read Code of Conduct"
+                : currentEntry.preview.type === "article"
+                ? "Read Article"
+                : "Get It Today"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

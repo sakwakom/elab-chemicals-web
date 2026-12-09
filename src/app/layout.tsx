@@ -33,6 +33,28 @@ export const metadata: Metadata = {
     icon: "/icon.svg",
     apple: "/images/elab-logo.jpg",
   },
+  openGraph: {
+    title: "Elab Chemicals Ltd | Industrial Hygiene & Water Treatment",
+    description:
+      "Effective, economical & environmentally friendly hygiene solutions, CIP/SIP sanitation, and water treatment in Kenya.",
+    type: "website",
+    siteName: "Elab Chemicals Ltd",
+    images: [
+      {
+        url: "/api/og/site",
+        width: 1200,
+        height: 630,
+        alt: "Elab Chemicals Ltd — Industrial Hygiene & Water Treatment",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Elab Chemicals Ltd | Industrial Hygiene & Water Treatment",
+    description:
+      "Effective, economical & environmentally friendly hygiene solutions in Kenya.",
+    images: ["/api/og/site"],
+  },
 };
 
 async function SiteChromeLoader({

@@ -11,9 +11,15 @@ import type { ProductFactSheet } from "@/features/catalog/schema";
 import type { QuoteLineItem } from "@/features/rfq/schema";
 import {
   applyIdempotentSocialPublish,
+  mergeArticleLegacySlugs,
+  resolveArticleBySlugOrLegacy,
   type ArticleViewRecord,
   type EditorialArticle,
 } from "./editorial";
+import {
+  readPersistedCmsState,
+  writePersistedCmsState,
+} from "./persistence";
 import {
   SUPER_ADMIN_PERMISSIONS,
   type AdminRole,
@@ -345,8 +351,18 @@ const quotesStore = (globalStore.__elabQuotes2 ??= [
   },
 ]);
 
-const productsStore = (globalStore.__elabProducts2 ??= [...SEED_PRODUCTS]);
-const articlesStore = (globalStore.__elabArticles2 ??= [...SEED_ARTICLES]);
+const persisted = readPersistedCmsState();
+
+const productsStore = (globalStore.__elabProducts2 ??=
+  persisted?.products && persisted.products.length > 0
+    ? persisted.products
+    : [...SEED_PRODUCTS]);
+
+const articlesStore = (globalStore.__elabArticles2 ??=
+  persisted?.articles && persisted.articles.length > 0
+    ? persisted.articles
+    : [...SEED_ARTICLES]);
+
 const viewsStore = (globalStore.__elabViews2 ??= [
   { articleId: "art-1", sessionHash: "seed-1", viewedAtMs: Date.UTC(2026, 11, 4) },
   { articleId: "art-1", sessionHash: "seed-2", viewedAtMs: Date.UTC(2026, 11, 3) },
@@ -368,8 +384,18 @@ const searchesStore = (globalStore.__elabSearches2 ??= [
   { query: "hand sanitizer", resultsCount: 2, searchedAtMs: Date.now() - 4 * DAY_MS },
 ]);
 
-const siteConfigStore = (globalStore.__elabSiteConfig2 ??=
-  structuredClone(DEFAULT_SITE_CONFIG));
+const siteConfigStore = (globalStore.__elabSiteConfig2 ??= {
+  ...structuredClone(DEFAULT_SITE_CONFIG),
+  ...(persisted?.siteConfig ? structuredClone(persisted.siteConfig) : {}),
+});
+
+function persistCmsSnapshot(): void {
+  writePersistedCmsState({
+    siteConfig: siteConfigStore,
+    products: productsStore,
+    articles: articlesStore,
+  });
+}
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -835,6 +861,7 @@ export function upsertAdminProduct(product: ProductFactSheet): ProductFactSheet 
   const idx = productsStore.findIndex((p) => p.slug === product.slug);
   if (idx >= 0) productsStore[idx] = product;
   else productsStore.unshift(product);
+  persistCmsSnapshot();
   return product;
 }
 
@@ -842,6 +869,7 @@ export function deleteAdminProduct(slug: string): boolean {
   const idx = productsStore.findIndex((p) => p.slug === slug);
   if (idx < 0) return false;
   productsStore.splice(idx, 1);
+  persistCmsSnapshot();
   return true;
 }
 
@@ -857,13 +885,7 @@ export function getArticleBySlugOrLegacy(slug: string): {
   article: EditorialArticle;
   isLegacyRedirect: boolean;
 } | undefined {
-  const exact = articlesStore.find((a) => a.slug === slug);
-  if (exact) return { article: exact, isLegacyRedirect: false };
-
-  const legacy = articlesStore.find((a) => a.legacySlugs?.includes(slug));
-  if (legacy) return { article: legacy, isLegacyRedirect: true };
-
-  return undefined;
+  return resolveArticleBySlugOrLegacy(articlesStore, slug);
 }
 
 export function upsertArticle(
@@ -882,20 +904,7 @@ export function upsertArticle(
   const existing = idx >= 0 ? articlesStore[idx] : undefined;
   const prevStatus = existing ? existing.status : null;
 
-  // Preserve previous permalink(s) so shared links never 404 if slug changes
-  const legacySet = new Set<string>([
-    ...(existing?.legacySlugs ?? []),
-    ...(incoming.legacySlugs ?? []),
-  ]);
-  if (existing && existing.slug !== incoming.slug) {
-    legacySet.add(existing.slug);
-  }
-  legacySet.delete(incoming.slug);
-
-  const normalizedIncoming: EditorialArticle = {
-    ...incoming,
-    legacySlugs: Array.from(legacySet),
-  };
+  const normalizedIncoming = mergeArticleLegacySlugs(existing, incoming);
 
   const { updated, shouldBroadcastSocial } = applyIdempotentSocialPublish(
     prevStatus,
@@ -906,6 +915,7 @@ export function upsertArticle(
   if (idx >= 0) articlesStore[idx] = updated;
   else articlesStore.unshift(updated);
 
+  persistCmsSnapshot();
   return { article: updated, shouldBroadcastSocial };
 }
 
@@ -1019,5 +1029,6 @@ export function getSiteConfig(): SiteConfig {
 
 export function updateSiteConfig(patch: Partial<SiteConfig>): SiteConfig {
   Object.assign(siteConfigStore, structuredClone(patch));
+  persistCmsSnapshot();
   return getSiteConfig();
 }

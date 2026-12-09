@@ -19,8 +19,10 @@ export const metadata: Metadata = {
     siteName: "Elab Chemicals Ltd",
     images: [
       {
-        url: "/images/elab-logo.jpg",
-        alt: "Elab Chemicals Ltd Code of Conduct Policy",
+        url: "/api/og/site?topic=conduct",
+        width: 1200,
+        height: 630,
+        alt: "Code of Conduct Policy for Elab Chemicals Limited — Page 1",
       },
     ],
   },
@@ -29,7 +31,7 @@ export const metadata: Metadata = {
     title: "Elab Chemicals Ltd — Official Code of Conduct Policy",
     description:
       "Read Elab Chemicals Limited's 17-Principle Code of Conduct Policy online.",
-    images: ["/images/elab-logo.jpg"],
+    images: ["/api/og/site?topic=conduct"],
   },
 };
 
