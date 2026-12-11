@@ -2,12 +2,12 @@ import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
-  getAdminSession,
   getServerNowMs,
   getSiteTrafficMetrics,
   recordSitePageview,
   recordSiteSearch,
 } from "@/features/admin/auth-store";
+import { jsonError, withAdminAuth } from "@/features/admin/http";
 
 const TelemetrySchema = z.discriminatedUnion("type", [
   z.object({
@@ -22,13 +22,11 @@ const TelemetrySchema = z.discriminatedUnion("type", [
 ]);
 
 export async function GET() {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
-  return NextResponse.json({
-    ok: true,
-    metrics: getSiteTrafficMetrics(getServerNowMs()),
+  return withAdminAuth({}, async () => {
+    return NextResponse.json({
+      ok: true,
+      metrics: getSiteTrafficMetrics(getServerNowMs()),
+    });
   });
 }
 
@@ -37,7 +35,7 @@ export async function POST(request: Request) {
     const body: unknown = await request.json();
     const parsed = TelemetrySchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ ok: false }, { status: 400 });
+      return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid telemetry payload.");
     }
 
     if (parsed.data.type === "pageview") {
@@ -45,7 +43,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: true });
       }
       const ua = request.headers.get("user-agent") ?? "unknown";
-      const ip = request.headers.get("x-forwarded-for") ?? "local";
+      const ip =
+        request.headers.get("x-real-ip")?.trim() ||
+        request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        "local";
       const dayKey = new Date().toISOString().slice(0, 10);
       const sessionHash = createHash("sha256")
         .update(`${dayKey}|${ip}|${ua}`)
@@ -59,6 +60,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch {
-    return NextResponse.json({ ok: false }, { status: 500 });
+    return jsonError(500, "Unable to record telemetry.");
   }
 }

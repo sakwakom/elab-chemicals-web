@@ -44,7 +44,7 @@ export function Header({
   products,
   publishedArticles,
   codeOfConductPdfUrl,
-  primaryPhone = "+254705789408",
+  primaryPhone = "",
 }: HeaderProps) {
   const pathname = usePathname() ?? "/";
   const isHome = pathname === "/";
@@ -155,7 +155,8 @@ export function Header({
       : "text-[#e6f0fa] hover:bg-white/10";
   };
 
-  const phoneHref = `tel:${primaryPhone.replace(/[^\d+]/g, "")}`;
+  const cleanPhone = primaryPhone.replace(/[^\d+]/g, "");
+  const phoneHref = cleanPhone ? `tel:${cleanPhone}` : null;
 
   return (
     <header
@@ -362,26 +363,45 @@ export function Header({
             ))}
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-2 border-t border-(--color-border) pt-4">
-            <a
-              href={phoneHref}
-              data-hint="Call Elab Thika head office"
-              className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-(--color-border) text-sm font-semibold text-(--color-brand-navy)"
+          <div className="mt-6 space-y-2.5 border-t border-(--color-border) pt-4">
+            <Link
+              href="/contact?topic=quote"
+              onClick={() => setMobileMenuPath(null)}
+              className="flex min-h-11 w-full items-center justify-center rounded-md bg-(--color-primary) text-sm font-bold text-white"
             >
-              <Phone className="h-4 w-4" aria-hidden="true" />
-              Call Thika
-            </a>
-            <button
-              type="button"
-              data-hint="Open quote request basket"
-              onClick={() => {
-                setMobileMenuPath(null);
-                openDrawer();
-              }}
-              className="flex min-h-11 items-center justify-center rounded-md bg-(--color-primary) text-sm font-semibold text-white"
-            >
-              Quote Basket ({displayCount})
-            </button>
+              Request Quote
+            </Link>
+            <div className="grid grid-cols-2 gap-2">
+              {phoneHref ? (
+                <a
+                  href={phoneHref}
+                  data-hint="Call Elab Thika head office"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-(--color-border) text-sm font-semibold text-(--color-brand-navy)"
+                >
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                  Call Office
+                </a>
+              ) : (
+                <Link
+                  href="/contact"
+                  onClick={() => setMobileMenuPath(null)}
+                  className="flex min-h-11 items-center justify-center rounded-md border border-(--color-border) text-sm font-semibold text-(--color-brand-navy)"
+                >
+                  Contact Us
+                </Link>
+              )}
+              <button
+                type="button"
+                data-hint="Open quote request basket"
+                onClick={() => {
+                  setMobileMenuPath(null);
+                  openDrawer();
+                }}
+                className="flex min-h-11 items-center justify-center rounded-md border border-(--color-brand-blue) bg-(--color-nav-active-bg) text-sm font-semibold text-(--color-brand-navy)"
+              >
+                Quote Basket ({displayCount})
+              </button>
+            </div>
           </div>
         </div>
       )}

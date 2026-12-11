@@ -6,6 +6,7 @@ import {
   recordUserActivity,
   signSession,
 } from "@/features/admin/auth-store";
+import { isHttpsRequest } from "@/features/admin/http";
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -43,12 +44,19 @@ export async function POST(request: Request) {
     response.cookies.set(SESSION_COOKIE, signSession(session), {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsRequest(request),
       path: "/",
       maxAge: 60 * 60 * 8,
     });
     return response;
-  } catch {
-    return NextResponse.json({ ok: false, error: "Sign-in failed." }, { status: 500 });
+  } catch (err) {
+    console.error("[elab-login-error]", err);
+    return NextResponse.json(
+      {
+        ok: false,
+        error: err instanceof Error ? err.message : "Sign-in failed.",
+      },
+      { status: 500 }
+    );
   }
 }

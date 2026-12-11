@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
@@ -12,6 +11,7 @@ import {
   listAdminProducts,
   listAllArticles,
   listArticleViews,
+  listDynamicPages,
   listQuotesForSession,
   listTeamMembers,
   listUserActivities,
@@ -26,8 +26,7 @@ async function AdminGate() {
     return <AdminLoginForm />;
   }
 
-  const cookieStore = await cookies();
-  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
+  const siteConfig = getSiteConfig();
 
   const actor: RbacActor = {
     role: session.role,
@@ -51,14 +50,15 @@ async function AdminGate() {
   return (
     <AdminDashboardClient
       session={session}
-      initialBlogEnabled={blogEnabled}
+      initialBlogEnabled={siteConfig.blogEnabled}
       initialActivities={listUserActivities()}
       initialTeam={session.role === "super_admin" ? listTeamMembers() : []}
       initialProducts={canSeeProducts ? listAdminProducts() : []}
       initialQuotes={listQuotesForSession(session)}
       initialArticles={visibleArticles}
+      initialDynamicPages={session.role === "super_admin" ? listDynamicPages() : []}
       initialViews={listArticleViews()}
-      initialSiteConfig={getSiteConfig()}
+      initialSiteConfig={siteConfig}
       initialTrafficMetrics={getSiteTrafficMetrics(nowMs)}
       initialNowMs={nowMs}
     />

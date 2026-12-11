@@ -45,6 +45,7 @@ export interface NavMenuItem {
 }
 
 export interface SiteConfig {
+  blogEnabled: boolean;
   logoUrl: string;
   heroHeadline: string;
   heroSubheadline: string;
@@ -136,6 +137,7 @@ export const DEFAULT_NAV_MENU: NavMenuItem[] = [
 ];
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
+  blogEnabled: true,
   logoUrl: "/images/elab-logo.jpg",
   heroHeadline:
     "Effective, Economical & Environmentally Friendly Hygiene Solutions",

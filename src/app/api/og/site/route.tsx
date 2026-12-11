@@ -1,5 +1,11 @@
 import { ImageResponse } from "next/og";
-import { getSiteConfig } from "@/features/admin/auth-store";
+import {
+  getArticleBySlugOrLegacy,
+  getSiteConfig,
+} from "@/features/admin/auth-store";
+import { renderWatermarkedOgPng } from "@/features/og/watermark";
+
+const CACHE_HEADER = "public, max-age=86400, s-maxage=86400";
 
 const TOPIC_COPY: Record<
   string,
@@ -28,9 +34,64 @@ const TOPIC_COPY: Record<
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const topicKey = searchParams.get("topic") ?? "site";
+  const slug = searchParams.get("slug") ?? "";
   const siteConfig = getSiteConfig();
 
-  // Dedicated Page 1 Cover Sheet preview for Code of Conduct
+  // 1. Default site ("WHO WE ARE" image + 30% ELAB logo watermark)
+  if (topicKey === "site") {
+    const targetImg =
+      siteConfig.homeAboutImageUrl ||
+      "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya-v2.webp";
+    const png = await renderWatermarkedOgPng({
+      imageUrl: targetImg,
+      logoUrl: siteConfig.logoUrl,
+      watermarkOpacity: 0.3,
+    });
+    if (png) {
+      return new Response(new Uint8Array(png), {
+        headers: { "Content-Type": "image/png", "Cache-Control": CACHE_HEADER },
+      });
+    }
+  }
+
+  // 2. About Us (About page image + 20% ELAB logo watermark)
+  if (topicKey === "about") {
+    const aboutImg =
+      siteConfig.aboutStoryImageUrl ||
+      siteConfig.aboutHeroImageUrl ||
+      siteConfig.homeAboutImageUrl ||
+      "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya-v2.webp";
+    const png = await renderWatermarkedOgPng({
+      imageUrl: aboutImg,
+      logoUrl: siteConfig.logoUrl,
+      watermarkOpacity: 0.2,
+    });
+    if (png) {
+      return new Response(new Uint8Array(png), {
+        headers: { "Content-Type": "image/png", "Cache-Control": CACHE_HEADER },
+      });
+    }
+  }
+
+  // 3. Blog Article (Article's own heroImageUrl converted cleanly to 1200x630 PNG)
+  if (topicKey === "article" && slug) {
+    const match = getArticleBySlugOrLegacy(slug);
+    const article = match?.article;
+    if (article && article.heroImageUrl) {
+      const png = await renderWatermarkedOgPng({
+        imageUrl: article.heroImageUrl,
+        logoUrl: siteConfig.logoUrl,
+        watermarkOpacity: 0,
+      });
+      if (png) {
+        return new Response(new Uint8Array(png), {
+          headers: { "Content-Type": "image/png", "Cache-Control": CACHE_HEADER },
+        });
+      }
+    }
+  }
+
+  // 4. Code of Conduct Page 1 Cover Sheet
   if (topicKey === "conduct") {
     return new ImageResponse(
       (
@@ -99,34 +160,16 @@ export async function GET(request: Request) {
                 padding: "36px 20px",
               }}
             >
-              <div
-                style={{
-                  fontSize: "34px",
-                  fontWeight: 800,
-                  color: "#0F3D68",
-                }}
-              >
+              <div style={{ fontSize: "34px", fontWeight: 800, color: "#0F3D68" }}>
                 CODE OF CONDUCT POLICY
               </div>
-              <div
-                style={{
-                  fontSize: "28px",
-                  fontWeight: 700,
-                  color: "#165B9C",
-                }}
-              >
+              <div style={{ fontSize: "28px", fontWeight: 700, color: "#165B9C" }}>
                 FOR ELAB CHEMICALS LIMITED
               </div>
               <div style={{ fontSize: "22px", color: "#111827" }}>
                 Email: {siteConfig.primaryEmail}
               </div>
-              <div
-                style={{
-                  fontSize: "22px",
-                  fontWeight: 700,
-                  color: "#157347",
-                }}
-              >
+              <div style={{ fontSize: "22px", fontWeight: 700, color: "#157347" }}>
                 Version 1: 30th July 2022 · 17 Principles
               </div>
             </div>
@@ -145,12 +188,16 @@ export async function GET(request: Request) {
           </div>
         </div>
       ),
-      { width: 1200, height: 630 }
+      {
+        width: 1200,
+        height: 630,
+        headers: { "Cache-Control": CACHE_HEADER },
+      }
     );
   }
 
+  // Fallback Branded Card
   const copy = TOPIC_COPY[topicKey] ?? TOPIC_COPY.site;
-
   return new ImageResponse(
     (
       <div
@@ -225,6 +272,10 @@ export async function GET(request: Request) {
         </div>
       </div>
     ),
-    { width: 1200, height: 630 }
+    {
+      width: 1200,
+      height: 630,
+      headers: { "Cache-Control": CACHE_HEADER },
+    }
   );
 }

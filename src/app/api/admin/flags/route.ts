@@ -1,39 +1,45 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/features/admin/auth-store";
+import {
+  recordUserActivity,
+  updateSiteConfig,
+} from "@/features/admin/auth-store";
+import { jsonError, withAdminAuth } from "@/features/admin/http";
 
 const FlagSchema = z.object({
   blogEnabled: z.boolean(),
 });
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session || session.role !== "super_admin") {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden: overall admin only." },
-      { status: 403 }
-    );
-  }
-
-  try {
+  return withAdminAuth({ superAdminOnly: true }, async (session) => {
     const body: unknown = await request.json();
     const parsed = FlagSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ ok: false }, { status: 400 });
+      return jsonError(400, "Invalid blog flag payload.");
     }
+
+    const { siteConfig, persistence } = updateSiteConfig({
+      blogEnabled: parsed.data.blogEnabled,
+    });
+
+    recordUserActivity({
+      actorEmail: session.email,
+      actorName: session.name,
+      actorRole: "super_admin",
+      action: "TOGGLED_BLOG_MENU",
+      target: siteConfig.blogEnabled ? "Blog ON" : "Blog OFF",
+    });
 
     revalidatePath("/");
     revalidatePath("/blog");
+    revalidatePath("/sitemap.xml");
 
-    const response = NextResponse.json({ ok: true, blogEnabled: parsed.data.blogEnabled });
-    response.cookies.set("elab_blog_enabled", String(parsed.data.blogEnabled), {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30,
+    return NextResponse.json({
+      ok: true,
+      blogEnabled: siteConfig.blogEnabled,
+      persisted: persistence.ok,
+      persistenceError: persistence.error,
     });
-    return response;
-  } catch {
-    return NextResponse.json({ ok: false }, { status: 500 });
-  }
+  });
 }

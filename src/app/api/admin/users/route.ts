@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   adminManageStaff,
-  getAdminSession,
   listTeamMembers,
   recordUserActivity,
 } from "@/features/admin/auth-store";
+import { jsonError, withAdminAuth } from "@/features/admin/http";
 
 const ManageUserSchema = z.object({
   targetEmail: z.string().email(),
@@ -23,32 +23,26 @@ const ManageUserSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const session = await getAdminSession();
-  if (!session || session.role !== "super_admin") {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
-
-  try {
+  return withAdminAuth({ superAdminOnly: true }, async (session) => {
     const body: unknown = await request.json();
     const parsed = ManageUserSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+      return jsonError(400, "Invalid request.");
     }
 
-    adminManageStaff(parsed.data);
-    recordUserActivity({
-      actorEmail: session.email,
-      actorName: session.name,
-      actorRole: "super_admin",
-      action: `USER_${parsed.data.action.toUpperCase()}`,
-      target: parsed.data.targetEmail,
-    });
+    try {
+      adminManageStaff(parsed.data);
+      recordUserActivity({
+        actorEmail: session.email,
+        actorName: session.name,
+        actorRole: "super_admin",
+        action: `USER_${parsed.data.action.toUpperCase()}`,
+        target: parsed.data.targetEmail,
+      });
 
-    return NextResponse.json({ ok: true, team: listTeamMembers() });
-  } catch (err) {
-    return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : "Action failed." },
-      { status: 400 }
-    );
-  }
+      return NextResponse.json({ ok: true, team: listTeamMembers() });
+    } catch (err) {
+      return jsonError(400, err instanceof Error ? err.message : "Action failed.");
+    }
+  });
 }

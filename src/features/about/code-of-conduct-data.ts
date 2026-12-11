@@ -8,7 +8,7 @@ export interface ConductPrinciple {
 }
 
 export const CONDUCT_PREAMBLE = {
-  versionLabel: "Version 1: 30th July 2022",
+  versionLabel: "Version 1",
   introduction: [
     "Each day we work to build a stronger Elab, we are focused on what we do — winning new customers, expanding existing business, being innovative and providing exceptional customer service.",
     "What we do and how we work is very important. Our actions must align with Elab's values and adhere to our Code of Conduct and company policies. We act with integrity and we continuously behave in ways that earn the trust of associates, customers and communities. Much is at stake in how we work: our relationships, our reputation and even our ability to continue to do business.",

@@ -2,37 +2,26 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import {
   deleteAdminProduct,
-  getAdminSession,
   listAdminProducts,
   recordUserActivity,
   upsertAdminProduct,
 } from "@/features/admin/auth-store";
 import { isSafeMediaUrl } from "@/features/admin/editorial";
-import { hasCapability } from "@/features/admin/rbac";
+import { jsonError, withAdminAuth } from "@/features/admin/http";
 import { ProductFactSheetSchema } from "@/features/catalog/schema";
 
 export async function GET() {
-  const session = await getAdminSession();
-  if (!session || !hasCapability(session, "catalog:write")) {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
-  return NextResponse.json({ ok: true, products: listAdminProducts() });
+  return withAdminAuth({ capability: "catalog:write" }, async () => {
+    return NextResponse.json({ ok: true, products: listAdminProducts() });
+  });
 }
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session || !hasCapability(session, "catalog:write")) {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
-
-  try {
+  return withAdminAuth({ capability: "catalog:write" }, async (session) => {
     const body: unknown = await request.json();
     const parsed = ProductFactSheetSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid product data." },
-        { status: 400 }
-      );
+      return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid product data.");
     }
 
     const cleanImages = (parsed.data.imageUrls ?? [])
@@ -41,30 +30,21 @@ export async function POST(request: Request) {
 
     for (const imgUrl of cleanImages) {
       if (!isSafeMediaUrl(imgUrl)) {
-        return NextResponse.json(
-          { ok: false, error: `Invalid product image URL: "${imgUrl}"` },
-          { status: 400 }
-        );
+        return jsonError(400, `Invalid product image URL: "${imgUrl}"`);
       }
     }
 
     const cleanSds = parsed.data.sdsUrl?.trim() || null;
     if (cleanSds && !isSafeMediaUrl(cleanSds)) {
-      return NextResponse.json(
-        { ok: false, error: "Invalid SDS PDF URL." },
-        { status: 400 }
-      );
+      return jsonError(400, "Invalid SDS PDF URL.");
     }
 
     const cleanTds = parsed.data.tdsPdfUrl?.trim() || null;
     if (cleanTds && !isSafeMediaUrl(cleanTds)) {
-      return NextResponse.json(
-        { ok: false, error: "Invalid TDS PDF URL." },
-        { status: 400 }
-      );
+      return jsonError(400, "Invalid TDS PDF URL.");
     }
 
-    const saved = upsertAdminProduct({
+    const { product: saved, persistence } = upsertAdminProduct({
       ...parsed.data,
       imageUrls: cleanImages,
       sdsUrl: cleanSds,
@@ -82,28 +62,27 @@ export async function POST(request: Request) {
     revalidatePath("/");
     revalidatePath("/products");
     revalidatePath(`/products/${saved.slug}`);
-    return NextResponse.json({ ok: true, product: saved, products: listAdminProducts() });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Unable to save product." }, { status: 500 });
-  }
+    return NextResponse.json({
+      ok: true,
+      product: saved,
+      persisted: persistence.ok,
+      persistenceError: persistence.error,
+      products: listAdminProducts(),
+    });
+  });
 }
 
 export async function DELETE(request: Request) {
-  const session = await getAdminSession();
-  if (!session || !hasCapability(session, "catalog:write")) {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
-
-  try {
+  return withAdminAuth({ capability: "catalog:write" }, async (session) => {
     const body = (await request.json()) as { slug?: unknown };
     const slug = typeof body.slug === "string" ? body.slug.trim() : "";
     if (!slug) {
-      return NextResponse.json({ ok: false, error: "Product slug is required." }, { status: 400 });
+      return jsonError(400, "Product slug is required.");
     }
 
-    const deleted = deleteAdminProduct(slug);
+    const { deleted, persistence } = deleteAdminProduct(slug);
     if (!deleted) {
-      return NextResponse.json({ ok: false, error: "Product not found." }, { status: 404 });
+      return jsonError(404, "Product not found.");
     }
 
     recordUserActivity({
@@ -117,8 +96,11 @@ export async function DELETE(request: Request) {
     revalidatePath("/");
     revalidatePath("/products");
     revalidatePath(`/products/${slug}`);
-    return NextResponse.json({ ok: true, products: listAdminProducts() });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Unable to delete product." }, { status: 500 });
-  }
+    return NextResponse.json({
+      ok: true,
+      persisted: persistence.ok,
+      persistenceError: persistence.error,
+      products: listAdminProducts(),
+    });
+  });
 }

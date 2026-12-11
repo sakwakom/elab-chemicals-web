@@ -2,13 +2,20 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import type { EditorialArticle } from "./editorial";
+import type { DynamicPage } from "./pages";
 import type { SiteConfig } from "./site-defaults";
 
 export interface PersistedCmsState {
   siteConfig?: SiteConfig;
   products?: ProductFactSheet[];
   articles?: EditorialArticle[];
+  dynamicPages?: DynamicPage[];
   updatedAt: string;
+}
+
+export interface PersistenceWriteResult {
+  ok: boolean;
+  error?: string;
 }
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -25,7 +32,9 @@ export function readPersistedCmsState(): PersistedCmsState | null {
   }
 }
 
-export function writePersistedCmsState(state: Omit<PersistedCmsState, "updatedAt">): void {
+export function writePersistedCmsState(
+  state: Omit<PersistedCmsState, "updatedAt">
+): PersistenceWriteResult {
   try {
     mkdirSync(DATA_DIR, { recursive: true });
     const payload: PersistedCmsState = {
@@ -33,7 +42,15 @@ export function writePersistedCmsState(state: Omit<PersistedCmsState, "updatedAt
       updatedAt: new Date().toISOString(),
     };
     writeFileSync(STATE_FILE, JSON.stringify(payload, null, 2), "utf8");
-  } catch {
-    // Gracefully ignored in read-only serverless runtimes (e.g., Vercel)
+    return { ok: true };
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "UNKNOWN";
+    return {
+      ok: false,
+      error: `Disk persistence failed (${code}). Saved in active instance memory only.`,
+    };
   }
 }

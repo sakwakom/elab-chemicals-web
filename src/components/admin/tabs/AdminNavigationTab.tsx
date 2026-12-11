@@ -1,14 +1,16 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FilePlus2, Plus, Save, Trash2 } from "lucide-react";
 import { AssetPickerField } from "@/components/admin/AssetPickerField";
 import type {
+  DynamicPage,
   MegaMenuSpotlightRule,
   NavMenuItem,
   NavSubItem,
   SiteConfig,
 } from "@/features/admin/auth-store";
+import { safeFetchJson } from "@/lib/fetch-json";
 import type { EditorialArticle } from "@/features/admin/editorial";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import type { UnifiedCategory } from "@/features/catalog/taxonomy";
@@ -25,6 +27,8 @@ interface AdminNavigationTabProps {
   siteConfig: SiteConfig;
   products: ProductFactSheet[];
   publishedArticles: EditorialArticle[];
+  dynamicPages?: DynamicPage[];
+  onOpenPagesBuilder?: () => void;
   onSiteConfigUpdated: (config: SiteConfig) => void;
   onActivityRefresh: () => Promise<void>;
 }
@@ -33,6 +37,8 @@ export function AdminNavigationTab({
   siteConfig,
   products,
   publishedArticles,
+  dynamicPages = [],
+  onOpenPagesBuilder,
   onSiteConfigUpdated,
   onActivityRefresh,
 }: AdminNavigationTabProps) {
@@ -176,57 +182,70 @@ export function AdminNavigationTab({
   const saveNav = async () => {
     setSaving(true);
     setNotice(null);
-    try {
-      const res = await fetch("/api/admin/site", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          navMenu: siteConfig.navMenu,
-          categories: siteConfig.categories,
-          menuSpotlights: siteConfig.menuSpotlights,
-        }),
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        siteConfig?: SiteConfig;
-        error?: string;
-      };
-      if (!res.ok || !json.ok) {
-        setNotice(json.error ?? "Failed to save navigation.");
-        return;
-      }
-      if (json.siteConfig) onSiteConfigUpdated(json.siteConfig);
-      setNotice("Saved menus, sub-menus, category images, and spotlights.");
-      await onActivityRefresh();
-    } catch {
-      setNotice("Network error saving navigation.");
-    } finally {
-      setSaving(false);
+    const res = await safeFetchJson<{
+      ok: boolean;
+      siteConfig?: SiteConfig;
+      persisted?: boolean;
+      persistenceError?: string;
+      error?: string;
+    }>("/api/admin/site", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        navMenu: siteConfig.navMenu,
+        categories: siteConfig.categories,
+        menuSpotlights: siteConfig.menuSpotlights,
+      }),
+    });
+    setSaving(false);
+
+    if (!res.ok) {
+      setNotice(res.error);
+      return;
     }
+    if (res.data.siteConfig) onSiteConfigUpdated(res.data.siteConfig);
+    const warn =
+      res.data.persisted === false && res.data.persistenceError
+        ? ` (${res.data.persistenceError})`
+        : "";
+    setNotice(`Saved menus, sub-menus, category images, and spotlights.${warn}`);
+    await onActivityRefresh();
   };
 
   return (
     <div className="space-y-6">
-      {/* Top Save Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--color-border) bg-white p-5">
         <div>
           <h2 className="text-base font-bold text-(--color-text)">
             Site Menus, Sub-Menus, Category Photos &amp; Spotlights
           </h2>
           <p className="text-xs text-(--color-muted)">
-            Edit any menu name, link, sub-menu, sub-sub-menu, or carousel photo inline—no need to delete.
+            Edit any menu name, link to built-in or custom pages, or swap carousel photos inline.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={saveNav}
-          data-hint="Save all menu and spotlight changes"
-          className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-(--color-primary) px-5 text-sm font-bold text-white disabled:opacity-50"
-        >
-          <Save className="h-4 w-4" aria-hidden="true" />
-          {saving ? "Saving..." : "Save Navigation & Spotlights"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {onOpenPagesBuilder && (
+            <button
+              type="button"
+              onClick={onOpenPagesBuilder}
+              data-hint="Create a new page from a template"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-(--color-brand-blue) bg-(--color-nav-active-bg) px-4 text-xs font-bold text-(--color-brand-navy)"
+            >
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+              Create New Page
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={saving}
+            onClick={saveNav}
+            data-hint="Save all menu and spotlight changes"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-(--color-primary) px-5 text-sm font-bold text-white disabled:opacity-50"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {saving ? "Saving..." : "Save Navigation & Spotlights"}
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -270,7 +289,7 @@ export function AdminNavigationTab({
                       )
                     )
                   }
-                  className="min-h-10 rounded border border-(--color-border) bg-white px-3 text-sm font-bold sm:col-span-4"
+                  className="min-h-10 rounded border border-(--color-border) bg-white px-3 text-sm font-bold sm:col-span-3"
                 />
                 <input
                   type="text"
@@ -283,8 +302,28 @@ export function AdminNavigationTab({
                       )
                     )
                   }
-                  className="min-h-10 rounded border border-(--color-border) bg-white px-3 font-mono text-xs sm:col-span-5"
+                  className="min-h-10 rounded border border-(--color-border) bg-white px-3 font-mono text-xs sm:col-span-4"
                 />
+                <select
+                  value=""
+                  aria-label={`Assign custom page to ${parent.label}`}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    updateMenu(
+                      navMenu.map((m) =>
+                        m.id === parent.id ? { ...m, href: e.target.value } : m
+                      )
+                    );
+                  }}
+                  className="min-h-10 rounded border border-(--color-border) bg-white px-2 text-xs sm:col-span-2"
+                >
+                  <option value="">Link to Page...</option>
+                  {dynamicPages.map((pg) => (
+                    <option key={pg.id} value={`/${pg.slug}`}>
+                      /{pg.slug} ({pg.status})
+                    </option>
+                  ))}
+                </select>
                 <div className="flex items-center justify-end gap-1 sm:col-span-3">
                   <button
                     type="button"
@@ -324,7 +363,6 @@ export function AdminNavigationTab({
                 </div>
               </div>
 
-              {/* Sub-menus & Sub-sub-menus */}
               {parent.subItems && parent.subItems.length > 0 && (
                 <div className="space-y-2 border-l-2 border-(--color-brand-blue) pl-4">
                   {parent.subItems.map((sub) => (

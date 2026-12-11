@@ -34,15 +34,14 @@ export const RfqSubmissionSchema = z
         code: z.ZodIssueCode.custom,
         path: ["phone"],
         message:
-          "Please enter a valid email address or phone number (e.g., +254 705 789 408) so our team can send your quote.",
+          "Please enter a valid email address or phone number so our team can send your quote.",
       });
     }
     if (data.email && !hasValidEmail) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["email"],
-        message:
-          "Please enter a valid email address or phone number (e.g., +254 705 789 408) so our team can send your quote.",
+        message: "Please enter a valid email address.",
       });
     }
   });
@@ -53,9 +52,11 @@ export type RfqSubmission = z.infer<typeof RfqSubmissionSchema>;
 export function buildWhatsAppQuoteUrl(
   rfqRef: string,
   submission: RfqSubmission,
-  whatsappNumber = "254705789408"
-): string {
-  const digits = whatsappNumber.replace(/\D/g, "") || "254705789408";
+  whatsappNumber?: string
+): string | null {
+  const digits = (whatsappNumber ?? "").replace(/\D/g, "");
+  if (digits.length < 7) return null;
+
   const lines = [
     `*ELAB CHEMICALS QUOTE REQUEST (${rfqRef})*`,
     `Facility: ${submission.companyName}`,

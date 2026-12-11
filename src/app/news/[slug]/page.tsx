@@ -85,12 +85,6 @@ function extractYouTubeEmbedUrl(rawUrl: string): string | null {
   }
 }
 
-export function generateStaticParams() {
-  return listAllArticles()
-    .filter((a) => a.status === "published")
-    .map((a) => ({ slug: a.slug }));
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -103,7 +97,7 @@ export async function generateMetadata({
     return { title: "Article Not Found | Elab Chemicals Ltd" };
   }
 
-  const heroImg = article.heroImageUrl || "/images/elab-logo.jpg";
+  const ogImg = `/api/og/site?topic=article&slug=${encodeURIComponent(article.slug)}`;
   return {
     title: `${article.title} | Elab Chemicals Ltd`,
     description: article.excerpt,
@@ -114,13 +108,13 @@ export async function generateMetadata({
       type: "article",
       publishedTime: article.publishedAt ?? undefined,
       siteName: "Elab Chemicals Ltd",
-      images: [{ url: heroImg, alt: article.title }],
+      images: [{ url: ogImg, width: 1200, height: 630, alt: article.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: article.title,
       description: article.excerpt,
-      images: [heroImg],
+      images: [ogImg],
     },
   };
 }
@@ -128,9 +122,11 @@ export async function generateMetadata({
 function ArticleBlockRenderer({
   block,
   productsBySlug,
+  fallbackWhatsappNumber,
 }: {
   block: ArticleBlock;
   productsBySlug: Map<string, ProductFactSheet>;
+  fallbackWhatsappNumber: string;
 }) {
   switch (block.type) {
     case "richtext":
@@ -203,7 +199,8 @@ function ArticleBlockRenderer({
     }
 
     case "whatsapp": {
-      const digits = block.phoneNumber.replace(/\D/g, "") || "254705789408";
+      const digits = (block.phoneNumber || fallbackWhatsappNumber).replace(/\D/g, "");
+      if (!digits) return null;
       const waHref = `https://wa.me/${digits}?text=${encodeURIComponent(
         block.prefilledMessage
       )}`;
@@ -310,7 +307,9 @@ async function NewsArticleContent({
     3
   );
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://elabchemicals.com";
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://elabchemicals.com"
+  ).replace(/\/+$/, "");
   const canonicalUrl = `${baseUrl}/news/${article.slug}`;
   const readMinutes = estimateReadMinutes(article.blocks);
 
@@ -318,7 +317,6 @@ async function NewsArticleContent({
     <div className="bg-(--color-surface) pb-16">
       <ArticleViewBeacon articleId={article.id} />
 
-      {/* Top Breadcrumb */}
       <div className="border-b border-(--color-border) bg-white">
         <div className="mx-auto max-w-360 px-6 py-3.5 text-xs text-(--color-muted) lg:px-8">
           <Link href="/" data-hint="Return to Elab homepage" className="hover:underline">
@@ -343,7 +341,6 @@ async function NewsArticleContent({
         </div>
       </div>
 
-      {/* Main 68% / 32% Split */}
       <div className="mx-auto mt-8 grid max-w-360 gap-8 px-6 lg:grid-cols-12 lg:px-8">
         <article className="space-y-6 lg:col-span-8">
           <header className="rounded-xl border border-(--color-border) bg-white p-6 sm:p-8">
@@ -397,13 +394,13 @@ async function NewsArticleContent({
             )}
           </header>
 
-          {/* Modular Body Blocks */}
           <div className="space-y-6 rounded-xl border border-(--color-border) bg-white p-6 sm:p-8">
             {article.blocks.map((block) => (
               <ArticleBlockRenderer
                 key={block.id}
                 block={block}
                 productsBySlug={productsBySlug}
+                fallbackWhatsappNumber={siteConfig.whatsappNumber}
               />
             ))}
           </div>
@@ -442,7 +439,6 @@ async function NewsArticleContent({
           </section>
         </article>
 
-        {/* Right Sticky Sidebar */}
         <aside className="lg:col-span-4">
           <div className="space-y-4 rounded-xl border border-(--color-border) bg-white p-5 lg:sticky lg:top-24">
             <div className="flex items-center gap-2 border-b border-(--color-surface-alt) pb-3">
@@ -503,7 +499,6 @@ async function NewsArticleContent({
         </aside>
       </div>
 
-      {/* Similar Content */}
       {similarArticles.length > 0 && (
         <section className="mx-auto mt-12 max-w-360 px-6 lg:px-8">
           <h2 className="text-xl font-extrabold text-(--color-text)">

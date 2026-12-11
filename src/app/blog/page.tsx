@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { ArrowRight, Calendar } from "lucide-react";
@@ -33,13 +32,12 @@ function formatDate(iso: string | null): string {
 
 async function BlogIndexContent() {
   await connection();
-  const cookieStore = await cookies();
-  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
-  if (!blogEnabled) {
+
+  const siteConfig = getSiteConfig();
+  if (!siteConfig.blogEnabled) {
     notFound();
   }
 
-  const siteConfig = getSiteConfig();
   const categoryNames = new Map(
     siteConfig.categories.map((c) => [c.slug, c.name])
   );

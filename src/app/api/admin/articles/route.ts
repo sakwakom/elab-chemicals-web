@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
-  getAdminSession,
+  deleteArticle,
   listAllArticles,
   recordUserActivity,
   upsertArticle,
@@ -14,6 +14,7 @@ import {
   validateArticleForPublish,
   type EditorialArticle,
 } from "@/features/admin/editorial";
+import { jsonError, withAdminAuth } from "@/features/admin/http";
 import { hasCapability } from "@/features/admin/rbac";
 
 const ArticleBlockSchema = z.discriminatedUnion("type", [
@@ -44,7 +45,7 @@ const ArticleBlockSchema = z.discriminatedUnion("type", [
     type: z.literal("whatsapp"),
     ctaLabel: z.string().trim().min(1).max(160),
     prefilledMessage: z.string().max(500),
-    phoneNumber: z.string().trim().min(7).max(20),
+    phoneNumber: z.string().trim().max(20),
   }),
   z.object({
     id: z.string().min(1),
@@ -73,32 +74,21 @@ const ArticleInputSchema = z.object({
 });
 
 export async function GET() {
-  const session = await getAdminSession();
-  if (!session || !hasCapability(session, "articles:write")) {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
-  return NextResponse.json({ ok: true, articles: listAllArticles() });
+  return withAdminAuth({ capability: "articles:write" }, async () => {
+    return NextResponse.json({ ok: true, articles: listAllArticles() });
+  });
 }
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session || !hasCapability(session, "articles:write")) {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
-
-  try {
+  return withAdminAuth({ capability: "articles:write" }, async (session) => {
     const body: unknown = await request.json();
     const parsed = ArticleInputSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid article." },
-        { status: 400 }
-      );
+      return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid article.");
     }
 
     const existing = listAllArticles().find((a) => a.id === parsed.data.id);
 
-    // Invariant I1 (Extended): Enforce role, ownership, and published-lock rules
     const authCheck = canActorMutateArticle(
       session,
       session.email,
@@ -106,21 +96,17 @@ export async function POST(request: Request) {
       parsed.data.status
     );
     if (!authCheck.ok) {
-      return NextResponse.json({ ok: false, error: authCheck.reason }, { status: 403 });
+      return jsonError(403, authCheck.reason);
     }
 
     if (parsed.data.heroImageUrl && !isSafeMediaUrl(parsed.data.heroImageUrl)) {
-      return NextResponse.json(
-        { ok: false, error: "Hero image URL must start with / or https://." },
-        { status: 400 }
-      );
+      return jsonError(400, "Hero image URL must start with / or https://.");
     }
 
-    // Invariant I2: Required safe Hero Image + Category + >= 1 non-empty tag on publish
     if (parsed.data.status === "published") {
       const validationErr = validateArticleForPublish(parsed.data);
       if (validationErr) {
-        return NextResponse.json({ ok: false, error: validationErr }, { status: 400 });
+        return jsonError(400, validationErr);
       }
     }
 
@@ -144,18 +130,74 @@ export async function POST(request: Request) {
       viewCountTotal: existing?.viewCountTotal ?? 0,
     };
 
-    const { article, shouldBroadcastSocial } = upsertArticle(payload);
+    try {
+      const { article, shouldBroadcastSocial, persistence } = upsertArticle(payload);
+
+      recordUserActivity({
+        actorEmail: session.email,
+        actorName: session.name,
+        actorRole: session.role,
+        action:
+          article.status === "published"
+            ? "PUBLISHED_ARTICLE"
+            : article.status === "pending_approval"
+            ? "SUBMITTED_ARTICLE_FOR_APPROVAL"
+            : "SAVED_ARTICLE_DRAFT",
+        target: article.title,
+      });
+
+      revalidatePath("/");
+      revalidatePath("/blog");
+      revalidatePath(`/news/${article.slug}`);
+
+      return NextResponse.json({
+        ok: true,
+        article,
+        shouldBroadcastSocial,
+        persisted: persistence.ok,
+        persistenceError: persistence.error,
+        articles: listAllArticles(),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to save article.";
+      return jsonError(message.includes("already exists") ? 409 : 500, message);
+    }
+  });
+}
+
+export async function DELETE(request: Request) {
+  return withAdminAuth({ capability: "articles:write" }, async (session) => {
+    const body = (await request.json()) as { id?: unknown };
+    const id = typeof body.id === "string" ? body.id.trim() : "";
+    if (!id) {
+      return jsonError(400, "Article ID is required.");
+    }
+
+    const existing = listAllArticles().find((a) => a.id === id);
+    if (!existing) {
+      return jsonError(404, "Article not found.");
+    }
+
+    const authCheck = canActorMutateArticle(
+      session,
+      session.email,
+      existing,
+      existing.status
+    );
+    if (!authCheck.ok) {
+      return jsonError(403, authCheck.reason);
+    }
+
+    const { deleted, article, persistence } = deleteArticle(id);
+    if (!deleted || !article) {
+      return jsonError(404, "Article not found.");
+    }
 
     recordUserActivity({
       actorEmail: session.email,
       actorName: session.name,
       actorRole: session.role,
-      action:
-        article.status === "published"
-          ? "PUBLISHED_ARTICLE"
-          : article.status === "pending_approval"
-          ? "SUBMITTED_ARTICLE_FOR_APPROVAL"
-          : "SAVED_ARTICLE_DRAFT",
+      action: "DELETED_ARTICLE",
       target: article.title,
     });
 
@@ -165,13 +207,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      article,
-      shouldBroadcastSocial,
+      persisted: persistence.ok,
+      persistenceError: persistence.error,
       articles: listAllArticles(),
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unable to save article.";
-    const status = message.includes("already exists") ? 409 : 500;
-    return NextResponse.json({ ok: false, error: message }, { status });
-  }
+  });
 }

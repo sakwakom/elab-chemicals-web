@@ -2,12 +2,12 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
-  getAdminSession,
   recordUserActivity,
   updateSiteConfig,
 } from "@/features/admin/auth-store";
 import { isSafeMediaUrl } from "@/features/admin/editorial";
-import { hasCapability, type RbacActor } from "@/features/admin/rbac";
+import { jsonError, withAdminAuth } from "@/features/admin/http";
+import { hasCapability } from "@/features/admin/rbac";
 import { extractGoogleMapEmbedUrl } from "@/features/media/validation";
 
 const safeUrlOrEmpty = z
@@ -97,6 +97,7 @@ const QuoteContactsPatchSchema = z
 
 const SiteConfigPatchSchema = z
   .object({
+    blogEnabled: z.boolean().optional(),
     logoUrl: safeUrlOrEmpty.optional(),
     heroHeadline: z.string().trim().min(3).max(240).optional(),
     heroSubheadline: z.string().trim().min(3).max(600).optional(),
@@ -121,106 +122,94 @@ const SiteConfigPatchSchema = z
   .strict();
 
 export async function PATCH(request: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  return withAdminAuth(
+    {
+      allow: (actor) =>
+        actor.role === "super_admin" || hasCapability(actor, "quotes:handle"),
+    },
+    async (session) => {
+      const body: unknown = await request.json();
 
-  const actor: RbacActor = {
-    role: session.role,
-    status: "ACTIVE",
-    permissions: session.permissions,
-  };
-  const canEditQuoteContacts =
-    session.role === "super_admin" || hasCapability(actor, "quotes:handle");
+      if (session.role !== "super_admin") {
+        const staffParsed = QuoteContactsPatchSchema.safeParse(body);
+        if (!staffParsed.success) {
+          return jsonError(
+            403,
+            "Staff quote handlers can only update Quote Desk phone, WhatsApp, and email."
+          );
+        }
 
-  if (!canEditQuoteContacts) {
-    return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
-  }
+        const { siteConfig, persistence } = updateSiteConfig(staffParsed.data);
+        recordUserActivity({
+          actorEmail: session.email,
+          actorName: session.name,
+          actorRole: session.role,
+          action: "UPDATED_QUOTE_CONTACTS",
+          target: `${siteConfig.whatsappNumber} / ${siteConfig.primaryEmail}`,
+        });
+        revalidatePath("/");
+        revalidatePath("/products");
+        revalidatePath("/contact");
+        return NextResponse.json({
+          ok: true,
+          siteConfig,
+          persisted: persistence.ok,
+          persistenceError: persistence.error,
+        });
+      }
 
-  try {
-    const body: unknown = await request.json();
-
-    if (session.role !== "super_admin") {
-      const staffParsed = QuoteContactsPatchSchema.safeParse(body);
-      if (!staffParsed.success) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error:
-              "Staff quote handlers can only update Quote Desk phone, WhatsApp, and email.",
-          },
-          { status: 403 }
+      const parsed = SiteConfigPatchSchema.safeParse(body);
+      if (!parsed.success) {
+        return jsonError(
+          400,
+          parsed.error.issues[0]?.message ?? "Invalid site configuration."
         );
       }
 
-      const updated = updateSiteConfig(staffParsed.data);
+      const patchData = { ...parsed.data };
+
+      if (patchData.branches) {
+        const normalizedBranches = [];
+        for (const br of patchData.branches) {
+          const rawMap = br.googleMapEmbedUrl?.trim() ?? "";
+          if (!rawMap) {
+            normalizedBranches.push({ ...br, googleMapEmbedUrl: "" });
+          } else {
+            const validEmbed = extractGoogleMapEmbedUrl(rawMap);
+            if (!validEmbed) {
+              return jsonError(
+                400,
+                `Branch "${br.name}": Google Map must be a valid Google Maps embed URL or <iframe> code.`
+              );
+            }
+            normalizedBranches.push({ ...br, googleMapEmbedUrl: validEmbed });
+          }
+        }
+        patchData.branches = normalizedBranches;
+      }
+
+      const { siteConfig, persistence } = updateSiteConfig(patchData);
+
       recordUserActivity({
         actorEmail: session.email,
         actorName: session.name,
-        actorRole: session.role,
-        action: "UPDATED_QUOTE_CONTACTS",
-        target: `${updated.whatsappNumber} / ${updated.primaryEmail}`,
+        actorRole: "super_admin",
+        action: "UPDATED_SITE_CONFIG",
+        target: "Menus, Images, Map or Site Settings",
       });
+
       revalidatePath("/");
+      revalidatePath("/about");
+      revalidatePath("/code-of-conduct");
       revalidatePath("/products");
       revalidatePath("/contact");
-      return NextResponse.json({ ok: true, siteConfig: updated });
+
+      return NextResponse.json({
+        ok: true,
+        siteConfig,
+        persisted: persistence.ok,
+        persistenceError: persistence.error,
+      });
     }
-
-    const parsed = SiteConfigPatchSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: parsed.error.issues[0]?.message ?? "Invalid site configuration.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const patchData = { ...parsed.data };
-
-    if (patchData.branches) {
-      const normalizedBranches = [];
-      for (const br of patchData.branches) {
-        const rawMap = br.googleMapEmbedUrl?.trim() ?? "";
-        if (!rawMap) {
-          normalizedBranches.push({ ...br, googleMapEmbedUrl: "" });
-        } else {
-          const validEmbed = extractGoogleMapEmbedUrl(rawMap);
-          if (!validEmbed) {
-            return NextResponse.json(
-              {
-                ok: false,
-                error: `Branch "${br.name}": Google Map must be a valid Google Maps embed URL or <iframe> code.`,
-              },
-              { status: 400 }
-            );
-          }
-          normalizedBranches.push({ ...br, googleMapEmbedUrl: validEmbed });
-        }
-      }
-      patchData.branches = normalizedBranches;
-    }
-
-    const updated = updateSiteConfig(patchData);
-
-    recordUserActivity({
-      actorEmail: session.email,
-      actorName: session.name,
-      actorRole: "super_admin",
-      action: "UPDATED_SITE_CONFIG",
-      target: "Menus, Images, Map or Site Settings",
-    });
-
-    revalidatePath("/");
-    revalidatePath("/about");
-    revalidatePath("/code-of-conduct");
-    revalidatePath("/products");
-    revalidatePath("/contact");
-    return NextResponse.json({ ok: true, siteConfig: updated });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Update failed." }, { status: 500 });
-  }
+  );
 }

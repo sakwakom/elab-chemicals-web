@@ -6,6 +6,11 @@ import {
   type EditorialArticle,
 } from "../editorial";
 import {
+  buildPageFromTemplate,
+  DynamicPageSchema,
+  RESERVED_PAGE_SLUGS,
+} from "../pages";
+import {
   detectImageFormat,
   extractGoogleMapEmbedUrl,
   isValidPdfSignature,
@@ -14,7 +19,7 @@ import {
   sanitizeMediaSlug,
 } from "../../media/validation";
 
-describe("Media, Map Embed & Permalink Property Invariants (fast-check)", () => {
+describe("Media, Map Embed, Page Builder & Permalink Property Invariants (fast-check)", () => {
   it("Property M1: Magic-byte image & PDF detectors accept valid headers and reject SVG/HTML", () => {
     const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
     const jpgBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -98,5 +103,22 @@ describe("Media, Map Embed & Permalink Property Invariants (fast-check)", () => 
     const viaNew = resolveArticleBySlugOrLegacy([renamed], "renamed-slug");
     expect(viaNew?.article.id).toBe("art-101");
     expect(viaNew?.isLegacyRedirect).toBe(false);
+  });
+
+  it("Property M5: Dynamic Page Builder rejects all reserved core slugs and validates starter templates", () => {
+    for (const reserved of RESERVED_PAGE_SLUGS) {
+      const candidate = buildPageFromTemplate("about-split", "Reserved Test", reserved);
+      expect(DynamicPageSchema.safeParse(candidate).success).toBe(false);
+    }
+
+    for (const tpl of [
+      "about-split",
+      "solutions-grid",
+      "compliance-accordion",
+      "campaign-landing",
+    ] as const) {
+      const page = buildPageFromTemplate(tpl, "Valid Page", `custom-${tpl}`);
+      expect(DynamicPageSchema.safeParse(page).success).toBe(true);
+    }
   });
 });

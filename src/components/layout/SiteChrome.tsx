@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { QuoteBasketDrawer } from "@/components/rfq/QuoteBasketDrawer";
+import { BackToTopButton } from "@/components/ui/BackToTopButton";
 import { PageViewBeacon } from "@/components/ui/PageViewBeacon";
 import { PrintBrandLayer } from "@/components/ui/PrintBrandLayer";
 import type { SiteConfig } from "@/features/admin/auth-store";
@@ -64,6 +65,7 @@ export function SiteChrome({
         primaryEmail={siteConfig?.primaryEmail}
         primaryPhone={siteConfig?.primaryPhone}
       />
+      <BackToTopButton />
     </>
   );
 }

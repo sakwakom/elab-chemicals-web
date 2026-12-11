@@ -1,5 +1,6 @@
 {
   "siteConfig": {
+    "blogEnabled": false,
     "logoUrl": "/images/elab-logo.jpg",
     "heroHeadline": "Effective, Economical & Environmentally Friendly Hygiene Solutions",
     "heroSubheadline": "Tailor-made industrial chemicals, CIP/SIP sanitation, and on-site technical programs engineered for food & beverage, hospitality, and healthcare.",
@@ -2390,7 +2391,6 @@
       "id": "art-1",
       "title": "Optimizing Dairy CIP Cycles to Cut Water & Energy Costs by 22%",
       "slug": "optimizing-dairy-cip-cycles",
-      "legacySlugs": [],
       "excerpt": "How automated conductivity dosing and Alkatex G titration checks cut thermal rinse loss in East African milk plants.",
       "heroImageUrl": "/images/categories/dairy-brewery-cip-sip-stainless-tanks-sanitizer.webp",
       "categorySlug": "cip-sip-sanitizers",
@@ -2424,7 +2424,7 @@
           "phoneNumber": "254705789408"
         }
       ],
-      "status": "published",
+      "status": "draft",
       "isFeatured": true,
       "featuredForMenu": false,
       "authorEmail": "admin@elabchemicals.com",
@@ -2432,13 +2432,13 @@
       "approvedByEmail": "admin@elabchemicals.com",
       "publishedAt": "2026-12-01T08:00:00.000Z",
       "socialPublishedAt": "2026-12-01T08:00:00.000Z",
-      "viewCountTotal": 184
+      "viewCountTotal": 185,
+      "legacySlugs": []
     },
     {
       "id": "art-2",
       "title": "Safe Quat vs. Peracetic Acid Terminal Sanitization",
       "slug": "quat-vs-paa-sanitization",
-      "legacySlugs": [],
       "excerpt": "Comparing cold-rinse PAA decomposition with surface-active quaternary ammonium sanitizers in beverage and food plants.",
       "heroImageUrl": "/images/hero/dairy-beverage-cip-sip-sanitizers-kenya.webp",
       "categorySlug": "cip-sip-sanitizers",
@@ -2463,7 +2463,7 @@
           "productSlug": "paraxyl-ls"
         }
       ],
-      "status": "published",
+      "status": "draft",
       "isFeatured": false,
       "featuredForMenu": false,
       "authorEmail": "admin@elabchemicals.com",
@@ -2471,13 +2471,13 @@
       "approvedByEmail": "admin@elabchemicals.com",
       "publishedAt": "2026-11-18T08:00:00.000Z",
       "socialPublishedAt": "2026-11-18T08:00:00.000Z",
-      "viewCountTotal": 142
+      "viewCountTotal": 143,
+      "legacySlugs": []
     },
     {
       "id": "art-3",
       "title": "Preventing Boiler Scale & Oxygen Pitting in Steam Plants",
       "slug": "preventing-boiler-scale",
-      "legacySlugs": [],
       "excerpt": "Protecting feedwater tanks, boiler tubes, and condensate lines with tailored Boilerguard and Steamguard dosing.",
       "heroImageUrl": "/images/categories/industrial-boiler-cooling-water-treatment-lab.webp",
       "categorySlug": "process-water-treatment",
@@ -2503,7 +2503,7 @@
           "productSlug": "boilerguard-bg-63"
         }
       ],
-      "status": "published",
+      "status": "draft",
       "isFeatured": false,
       "featuredForMenu": false,
       "authorEmail": "admin@elabchemicals.com",
@@ -2511,8 +2511,10 @@
       "approvedByEmail": "admin@elabchemicals.com",
       "publishedAt": "2026-10-25T08:00:00.000Z",
       "socialPublishedAt": "2026-10-25T08:00:00.000Z",
-      "viewCountTotal": 119
+      "viewCountTotal": 119,
+      "legacySlugs": []
     }
   ],
-  "updatedAt": "2026-12-09T10:42:45.475Z"
+  "dynamicPages": [],
+  "updatedAt": "2026-12-11T08:48:42.042Z"
 }

@@ -1,16 +1,27 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { ContactFormClient } from "@/components/contact/ContactFormClient";
+import { PageShellSkeleton } from "@/components/ui/Skeleton";
+import { getSiteConfig } from "@/features/admin/auth-store";
+
+async function ContactPageContent() {
+  await connection();
+  const siteConfig = getSiteConfig();
+
+  return (
+    <ContactFormClient
+      primaryPhone={siteConfig.primaryPhone}
+      primaryEmail={siteConfig.primaryEmail}
+      whatsappNumber={siteConfig.whatsappNumber}
+      branches={siteConfig.branches}
+    />
+  );
+}
 
 export default function ContactPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-[1440px] px-6 py-12 text-sm text-[var(--color-muted)]">
-          Loading contact form...
-        </div>
-      }
-    >
-      <ContactFormClient />
+    <Suspense fallback={<PageShellSkeleton />}>
+      <ContactPageContent />
     </Suspense>
   );
 }

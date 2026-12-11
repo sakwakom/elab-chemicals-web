@@ -20,11 +20,7 @@ import { getSiteConfig } from "@/features/admin/auth-store";
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteConfig = getSiteConfig();
-  const ogImg =
-    siteConfig.aboutStoryImageUrl ||
-    siteConfig.aboutHeroImageUrl ||
-    siteConfig.homeAboutImageUrl ||
-    "/api/og/site?topic=about";
+  const ogImg = "/api/og/site?topic=about";
 
   return {
     title: "About Us & Code of Conduct | Elab Chemicals Ltd",
@@ -39,6 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [
         {
           url: ogImg,
+          width: 1200,
+          height: 630,
           alt: siteConfig.aboutStoryImageAlt || "About Elab Chemicals Ltd",
         },
       ],

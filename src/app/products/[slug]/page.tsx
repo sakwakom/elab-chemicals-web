@@ -15,7 +15,11 @@ import { FactSheetActions } from "@/components/catalog/FactSheetActions";
 import { FactSheetQuoteBox } from "@/components/catalog/FactSheetQuoteBox";
 import { ProductGallery } from "@/components/catalog/ProductGallery";
 import { FactSheetSkeleton } from "@/components/ui/Skeleton";
-import { listAdminProducts, listAllArticles } from "@/features/admin/auth-store";
+import {
+  getSiteConfig,
+  listAdminProducts,
+  listAllArticles,
+} from "@/features/admin/auth-store";
 import { getRelatedArticlesForProduct } from "@/features/admin/editorial";
 import { PRODUCTS } from "@/features/catalog/products-data";
 
@@ -34,7 +38,8 @@ export async function generateMetadata({
     return { title: "Product Not Found | Elab Chemicals Ltd" };
   }
   const title = `${product.canonicalName} (${product.code}) | Elab Chemicals Ltd`;
-  const primaryImage = product.imageUrls?.[0];
+  // Always serve via /api/og/product/[slug] (PNG with 20% ELAB logo watermark)
+  const ogImg = `/api/og/product/${product.slug}`;
   return {
     title,
     description: product.shortSummary,
@@ -43,16 +48,20 @@ export async function generateMetadata({
       description: product.shortSummary,
       type: "article",
       siteName: "Elab Chemicals Ltd",
-      images: primaryImage
-        ? [{ url: primaryImage, alt: title }]
-        : [
-            {
-              url: `/api/og/product/${product.slug}`,
-              width: 1200,
-              height: 630,
-              alt: title,
-            },
-          ],
+      images: [
+        {
+          url: ogImg,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: product.shortSummary,
+      images: [ogImg],
     },
   };
 }
@@ -70,6 +79,7 @@ async function ProductFactSheetContent({
     notFound();
   }
 
+  const siteConfig = getSiteConfig();
   const relatedArticles = getRelatedArticlesForProduct(
     product,
     listAllArticles(),
@@ -97,7 +107,6 @@ async function ProductFactSheetContent({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
       />
 
-      {/* Top Breadcrumb + Sticky Jump Navigation */}
       <div className="border-b border-(--color-border) bg-white">
         <div className="mx-auto max-w-360 px-6 py-4 lg:px-8">
           <nav aria-label="Breadcrumb" className="text-xs text-(--color-muted)">
@@ -165,10 +174,8 @@ async function ProductFactSheetContent({
         </div>
       </div>
 
-      {/* Main Content Grid */}
       <div className="mx-auto mt-8 grid max-w-360 gap-6 px-6 lg:grid-cols-12 lg:px-8">
         <div className="space-y-6 lg:col-span-8">
-          {/* Overview */}
           <section
             id="overview"
             className="rounded-xl border border-(--color-border) bg-white p-6"
@@ -197,7 +204,6 @@ async function ProductFactSheetContent({
               {product.shortSummary}
             </p>
 
-            {/* Multi-Image Scrollable Product Gallery */}
             <div className="mt-6">
               <ProductGallery
                 images={product.imageUrls ?? []}
@@ -270,7 +276,6 @@ async function ProductFactSheetContent({
             )}
           </section>
 
-          {/* Applications Responsive Table */}
           <section
             id="applications"
             className="rounded-xl border border-(--color-border) bg-white p-6"
@@ -347,7 +352,6 @@ async function ProductFactSheetContent({
             )}
           </section>
 
-          {/* Surface Compatibility Matrix */}
           <section
             id="compatibility"
             className="rounded-xl border border-(--color-border) bg-white p-6"
@@ -383,7 +387,6 @@ async function ProductFactSheetContent({
             )}
           </section>
 
-          {/* First Aid */}
           {product.firstAid && (
             <section className="rounded-xl border border-(--color-border) bg-white p-6">
               <h2 className="text-base font-bold text-(--color-text)">
@@ -407,9 +410,11 @@ async function ProductFactSheetContent({
           )}
         </div>
 
-        {/* Right Sticky Action Card */}
         <aside className="space-y-6 lg:col-span-4">
-          <FactSheetQuoteBox product={product} />
+          <FactSheetQuoteBox
+            product={product}
+            whatsappNumber={siteConfig.whatsappNumber}
+          />
 
           <div
             id="safety"
@@ -450,7 +455,6 @@ async function ProductFactSheetContent({
         </aside>
       </div>
 
-      {/* Bottom Section: Technical Guides & Related Articles */}
       {relatedArticles.length > 0 && (
         <section className="mx-auto mt-12 max-w-360 px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">

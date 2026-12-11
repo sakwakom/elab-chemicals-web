@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -24,6 +24,7 @@ import {
   type ArticleBlock,
   type EditorialArticle,
 } from "@/features/admin/editorial";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { canTransitionArticleStatus, type RbacActor } from "@/features/admin/rbac";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import { UNIFIED_CATEGORIES, UNIFIED_TAGS, type UnifiedCategory } from "@/features/catalog/taxonomy";
@@ -105,11 +106,18 @@ export function AdminEditorialTab({
   });
   const [customTag, setCustomTag] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [drawerArticle, setDrawerArticle] = useState<EditorialArticle | null>(null);
   const [copiedMsg, setCopiedMsg] = useState(false);
 
+  const isExistingArticle = articles.some((a) => a.id === editing.id);
   const isPublishedPermalink = editing.status === "published" && Boolean(editing.publishedAt);
+  const canDeleteCurrent =
+    isExistingArticle &&
+    (session.role === "super_admin" ||
+      (editing.authorEmail.toLowerCase() === session.email.toLowerCase() &&
+        (editing.status !== "published" || canPublishArticles)));
 
   const selectArticle = (article: EditorialArticle) => {
     setEditing({
@@ -119,6 +127,7 @@ export function AdminEditorialTab({
       relatedProductSlugs: [...article.relatedProductSlugs],
       blocks: article.blocks.map((b) => ({ ...b })),
     });
+    setConfirmDelete(false);
     setMessage(null);
   };
 
@@ -137,7 +146,7 @@ export function AdminEditorialTab({
             type: "whatsapp",
             ctaLabel: "Book a Technical Site Audit",
             prefilledMessage: "Hello Elab Team, we need assistance with...",
-            phoneNumber: whatsappNumber || "254705789408",
+            phoneNumber: whatsappNumber || "",
           }
         : { id, type: "product", productSlug: products[0]?.slug ?? "alkatex-g" };
 
@@ -201,64 +210,100 @@ export function AdminEditorialTab({
 
     setSaving(true);
     setMessage(null);
-    try {
-      const res = await fetch("/api/admin/articles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: candidate.id,
-          title: candidate.title,
-          slug: candidate.slug,
-          excerpt: candidate.excerpt,
-          heroImageUrl: candidate.heroImageUrl,
-          categorySlug: candidate.categorySlug,
-          tags: candidate.tags,
-          relatedProductSlugs: candidate.relatedProductSlugs,
-          blocks: candidate.blocks,
-          status: targetStatus,
-          isFeatured: candidate.isFeatured,
-          featuredForMenu: candidate.featuredForMenu,
-        }),
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        article?: EditorialArticle;
-        shouldBroadcastSocial?: boolean;
-        articles?: EditorialArticle[];
-        error?: string;
-      };
-      if (!res.ok || !json.ok || !json.article) {
-        setMessage({ type: "err", text: json.error ?? "Unable to save article." });
-        return;
-      }
+    const result = await safeFetchJson<{
+      ok: boolean;
+      article?: EditorialArticle;
+      shouldBroadcastSocial?: boolean;
+      persisted?: boolean;
+      persistenceError?: string;
+      articles?: EditorialArticle[];
+      error?: string;
+    }>("/api/admin/articles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: candidate.id,
+        title: candidate.title,
+        slug: candidate.slug,
+        excerpt: candidate.excerpt,
+        heroImageUrl: candidate.heroImageUrl,
+        categorySlug: candidate.categorySlug,
+        tags: candidate.tags,
+        relatedProductSlugs: candidate.relatedProductSlugs,
+        blocks: candidate.blocks,
+        status: targetStatus,
+        isFeatured: candidate.isFeatured,
+        featuredForMenu: candidate.featuredForMenu,
+      }),
+    });
 
-      if (json.articles) onArticlesUpdated(json.articles);
-      selectArticle(json.article);
-      setMessage({
-        type: "ok",
-        text:
-          targetStatus === "published"
-            ? `Published "${json.article.title}" live.`
-            : targetStatus === "pending_approval"
-            ? `Submitted "${json.article.title}" for approval.`
-            : `Saved draft "${json.article.title}".`,
-      });
-
-      if (json.shouldBroadcastSocial) {
-        setDrawerArticle(json.article);
-        setCopiedMsg(false);
-        const canonical = `${
-          typeof window !== "undefined" ? window.location.origin : "https://elabchemicals.com"
-        }/news/${json.article.slug}`;
-        const formatted = `*${json.article.title}*\n${json.article.excerpt}\nRead more: ${canonical}`;
-        navigator.clipboard?.writeText(formatted).then(() => setCopiedMsg(true)).catch(() => {});
-      }
-      await onActivityRefresh();
-    } catch {
-      setMessage({ type: "err", text: "Network error saving article." });
-    } finally {
-      setSaving(false);
+    setSaving(false);
+    if (!result.ok || !result.data.article) {
+      setMessage({ type: "err", text: result.ok ? "Unable to save article." : result.error });
+      return;
     }
+
+    if (result.data.articles) onArticlesUpdated(result.data.articles);
+    selectArticle(result.data.article);
+
+    const warn =
+      result.data.persisted === false && result.data.persistenceError
+        ? ` (${result.data.persistenceError})`
+        : "";
+    setMessage({
+      type: "ok",
+      text:
+        (targetStatus === "published"
+          ? `Published "${result.data.article.title}" live.`
+          : targetStatus === "pending_approval"
+          ? `Submitted "${result.data.article.title}" for approval.`
+          : `Saved draft "${result.data.article.title}".`) + warn,
+    });
+
+    if (result.data.shouldBroadcastSocial) {
+      setDrawerArticle(result.data.article);
+      setCopiedMsg(false);
+      const canonical = `${
+        typeof window !== "undefined" ? window.location.origin : "https://elabchemicals.com"
+      }/news/${result.data.article.slug}`;
+      const formatted = `*${result.data.article.title}*\n${result.data.article.excerpt}\nRead more: ${canonical}`;
+      navigator.clipboard?.writeText(formatted).then(() => setCopiedMsg(true)).catch(() => {});
+    }
+    await onActivityRefresh();
+  };
+
+  const handleDeleteArticle = async () => {
+    if (!canDeleteCurrent || saving) return;
+    setSaving(true);
+    setMessage(null);
+    const res = await safeFetchJson<{
+      ok: boolean;
+      articles?: EditorialArticle[];
+      persisted?: boolean;
+      persistenceError?: string;
+      error?: string;
+    }>("/api/admin/articles", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: editing.id }),
+    });
+    setSaving(false);
+    setConfirmDelete(false);
+
+    if (!res.ok) {
+      setMessage({ type: "err", text: res.error });
+      return;
+    }
+
+    const nextList = res.data.articles ?? [];
+    onArticlesUpdated(nextList);
+    selectArticle(nextList[0] ?? createEmptyArticle(session, categories));
+    const warn =
+      res.data.persisted === false && res.data.persistenceError
+        ? ` (${res.data.persistenceError})`
+        : "";
+    setMessage({ type: "ok", text: `Article deleted.${warn}` });
+    await onActivityRefresh();
   };
 
   const whatsappChannelId = process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_ID ?? "";
@@ -340,7 +385,6 @@ export function AdminEditorialTab({
                 setEditing((p) => ({
                   ...p,
                   title: nextTitle,
-                  // Never mutate an existing/published permalink when title changes
                   slug: p.slug || p.publishedAt ? p.slug : toSlug(nextTitle),
                 }));
               }}
@@ -672,7 +716,7 @@ export function AdminEditorialTab({
                     />
                     <input
                       type="text"
-                      placeholder="254705789408"
+                      placeholder="WhatsApp digits (uses Site Config if blank)"
                       value={blk.phoneNumber}
                       onChange={(e) =>
                         updateBlock(idx, { ...blk, phoneNumber: e.target.value })
@@ -727,54 +771,92 @@ export function AdminEditorialTab({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => saveWithStatus("draft")}
-              data-hint="Save article as private draft"
-              className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-(--color-border) px-4 text-sm font-semibold disabled:opacity-50"
-            >
-              <FileText className="h-4 w-4" aria-hidden="true" />
-              Save Draft
-            </button>
-
-            {!canPublishArticles && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => saveWithStatus("pending_approval")}
-                data-hint="Submit article for Super Admin approval"
-                className="inline-flex min-h-10 items-center gap-2 rounded-[6px] bg-(--color-brand-blue) px-5 text-sm font-bold text-white disabled:opacity-50"
+                onClick={() => saveWithStatus("draft")}
+                data-hint="Save article as private draft"
+                className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-(--color-border) px-4 text-sm font-semibold disabled:opacity-50"
               >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Submit for Approval
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                Save Draft
               </button>
-            )}
 
-            {canPublishArticles && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => saveWithStatus("published")}
-                data-hint="Publish article live now"
-                className="inline-flex min-h-10 items-center gap-2 rounded-[6px] bg-(--color-eco) px-5 text-sm font-bold text-white disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Publish Live
-              </button>
-            )}
+              {!canPublishArticles && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => saveWithStatus("pending_approval")}
+                  data-hint="Submit article for Super Admin approval"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-[6px] bg-(--color-brand-blue) px-5 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Submit for Approval
+                </button>
+              )}
 
-            {editing.status === "published" && editing.slug && (
-              <Link
-                href={`/news/${editing.slug}`}
-                target="_blank"
-                data-hint="Preview live published article"
-                className="inline-flex min-h-10 items-center gap-1.5 text-xs font-bold text-(--color-brand-blue) hover:underline"
-              >
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                View Live
-              </Link>
+              {canPublishArticles && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => saveWithStatus("published")}
+                  data-hint="Publish article live now"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-[6px] bg-(--color-eco) px-5 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Publish Live
+                </button>
+              )}
+
+              {editing.status === "published" && editing.slug && (
+                <Link
+                  href={`/news/${editing.slug}`}
+                  target="_blank"
+                  data-hint="Preview live published article"
+                  className="inline-flex min-h-10 items-center gap-1.5 text-xs font-bold text-(--color-brand-blue) hover:underline"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  View Live
+                </Link>
+              )}
+            </div>
+
+            {canDeleteCurrent && (
+              <div className="flex items-center gap-2">
+                {confirmDelete ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={handleDeleteArticle}
+                      data-hint="Permanently delete this article"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] bg-(--color-primary) px-4 text-xs font-bold text-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Confirm Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="min-h-10 rounded-[6px] border border-(--color-border) px-3 text-xs font-semibold"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    data-hint="Delete this blog article"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-[6px] border border-red-200 bg-white px-4 text-xs font-bold text-(--color-primary) hover:bg-red-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Delete Article
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -818,13 +900,17 @@ export function AdminEditorialTab({
                   WhatsApp Channel Post {copiedMsg ? "(Copied)" : ""}
                 </p>
                 <pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-(--color-muted)">
-                  {`*${drawerArticle.title}*\n${drawerArticle.excerpt}\nRead more: https://elabchemicals.com/news/${drawerArticle.slug}`}
+                  {`*${drawerArticle.title}*\n${drawerArticle.excerpt}\nRead more: ${
+                    typeof window !== "undefined" ? window.location.origin : "https://elabchemicals.com"
+                  }/news/${drawerArticle.slug}`}
                 </pre>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  const txt = `*${drawerArticle.title}*\n${drawerArticle.excerpt}\nRead more: https://elabchemicals.com/news/${drawerArticle.slug}`;
+                  const origin =
+                    typeof window !== "undefined" ? window.location.origin : "https://elabchemicals.com";
+                  const txt = `*${drawerArticle.title}*\n${drawerArticle.excerpt}\nRead more: ${origin}/news/${drawerArticle.slug}`;
                   navigator.clipboard?.writeText(txt).then(() => setCopiedMsg(true));
                 }}
                 data-hint="Copy formatted WhatsApp broadcast message"

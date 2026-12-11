@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { useQuoteBasket } from "@/features/rfq/QuoteBasketContext";
 import {
   RfqSubmissionSchema,
@@ -57,9 +58,9 @@ function writeLists(lists: SavedFacilityList[]): void {
 }
 
 export function QuoteBasketDrawer({
-  whatsappNumber = "254705789408",
-  primaryEmail = "info@elabchemicals.com",
-  primaryPhone = "+254 705 789 408",
+  whatsappNumber = "",
+  primaryEmail = "",
+  primaryPhone = "",
 }: QuoteBasketDrawerProps) {
   const {
     items,
@@ -97,7 +98,8 @@ export function QuoteBasketDrawer({
 
   if (!isDrawerOpen) return null;
 
-  const waDigits = whatsappNumber.replace(/\D/g, "") || "254705789408";
+  const waDigits = whatsappNumber.replace(/\D/g, "");
+  const hasWhatsapp = waDigits.length >= 7;
 
   const handleSaveFacilityList = () => {
     const cleanName = listNameInput.trim() || "My Facility Reorder List";
@@ -141,43 +143,48 @@ export function QuoteBasketDrawer({
 
     setSubmittingChannel(channel);
     try {
-      const res = await fetch("/api/rfq", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validated.data),
-      });
-      const json = (await res.json()) as {
+      const result = await safeFetchJson<{
         ok: boolean;
         rfqRef?: string;
         emailDelivered?: boolean;
         message?: string;
         error?: string;
-      };
+      }>("/api/rfq", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validated.data),
+      });
 
-      if (!res.ok || !json.ok || !json.rfqRef) {
-        setErrorMsg(json.error ?? "Unable to save quote request.");
+      if (!result.ok || !result.data.rfqRef) {
+        setErrorMsg(result.ok ? "Unable to save quote request." : result.error);
         return;
       }
 
-      const waUrl = buildWhatsAppQuoteUrl(json.rfqRef, validated.data, waDigits);
+      const waUrl = buildWhatsAppQuoteUrl(
+        result.data.rfqRef,
+        validated.data,
+        waDigits
+      );
 
       if (channel === "whatsapp") {
-        setWhatsappFallbackUrl(waUrl);
-        window.open(waUrl, "_blank", "noopener,noreferrer");
-        setSuccessMsg(
-          `Your quote #${json.rfqRef} is saved. If WhatsApp didn't open automatically, click 'Open WhatsApp' below.`
-        );
-      } else if (!json.emailDelivered) {
-        setWhatsappFallbackUrl(waUrl);
-        setErrorMsg(json.message ?? "Automatic email delivery is delayed.");
+        if (waUrl) {
+          setWhatsappFallbackUrl(waUrl);
+          window.open(waUrl, "_blank", "noopener,noreferrer");
+          setSuccessMsg(
+            `Your quote #${result.data.rfqRef} is saved. If WhatsApp didn't open automatically, click 'Open WhatsApp Manually' below.`
+          );
+        } else {
+          setSuccessMsg(
+            `Quote #${result.data.rfqRef} saved. WhatsApp desk is temporarily unavailable — please call ${primaryPhone || "our office"}.`
+          );
+        }
+      } else if (!result.data.emailDelivered) {
+        if (waUrl) setWhatsappFallbackUrl(waUrl);
+        setErrorMsg(result.data.message ?? "Automatic email delivery is delayed.");
       } else {
-        setSuccessMsg(json.message ?? `Quote #${json.rfqRef} sent.`);
+        setSuccessMsg(result.data.message ?? `Quote #${result.data.rfqRef} sent.`);
         clearBasket();
       }
-    } catch {
-      setErrorMsg(
-        `Network error while sending quote. Please call ${primaryPhone} or try WhatsApp.`
-      );
     } finally {
       setSubmittingChannel(null);
     }
@@ -191,7 +198,6 @@ export function QuoteBasketDrawer({
       className="no-print fixed inset-0 z-50 flex justify-end bg-[#0f3d68]/40"
     >
       <div className="flex h-full w-full max-w-[540px] flex-col bg-white shadow-2xl">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-(--color-border) px-6 py-4">
           <div>
             <h2 className="text-2xl font-bold text-(--color-text)">
@@ -215,7 +221,6 @@ export function QuoteBasketDrawer({
           </button>
         </div>
 
-        {/* Scrollable Content */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {items.length === 0 ? (
             <div className="rounded-xl border border-(--color-border) bg-(--color-surface) p-6 text-center text-sm text-(--color-muted)">
@@ -346,7 +351,6 @@ export function QuoteBasketDrawer({
             )}
           </div>
 
-          {/* Facility Details */}
           <div className="space-y-3 border-t border-(--color-surface-alt) pt-5">
             <h3 className="text-base font-bold text-(--color-text)">
               Facility Contact Details
@@ -361,7 +365,7 @@ export function QuoteBasketDrawer({
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="e.g. Savannah Dairy Processors Ltd"
-                className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-sm"
+                className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-base"
               />
             </div>
 
@@ -375,7 +379,7 @@ export function QuoteBasketDrawer({
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   placeholder="Full name"
-                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-sm"
+                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-base"
                 />
               </div>
               <div>
@@ -386,8 +390,8 @@ export function QuoteBasketDrawer({
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+254 705 789 408"
-                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-sm tabular-nums"
+                  placeholder={primaryPhone || "+254 ..."}
+                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-base tabular-nums"
                 />
               </div>
             </div>
@@ -402,7 +406,7 @@ export function QuoteBasketDrawer({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="procurement@company.co.ke"
-                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-sm"
+                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-base"
                 />
               </div>
               <div>
@@ -414,7 +418,7 @@ export function QuoteBasketDrawer({
                   value={region}
                   onChange={(e) => setRegion(e.target.value)}
                   placeholder="e.g. Thika / Nairobi"
-                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-sm"
+                  className="mt-1 min-h-11 w-full rounded-[6px] border border-(--color-border) px-3 text-base"
                 />
               </div>
             </div>
@@ -460,15 +464,16 @@ export function QuoteBasketDrawer({
           )}
         </div>
 
-        {/* Sticky Footer Actions with Live Admin-Configured Destinations */}
         <div className="space-y-2 border-t border-(--color-border) bg-white px-6 py-4">
           <div>
             <button
               type="button"
-              disabled={items.length === 0 || submittingChannel !== null}
+              disabled={items.length === 0 || submittingChannel !== null || !hasWhatsapp}
               onClick={() => handleSubmit("whatsapp")}
               data-hint={
-                items.length === 0
+                !hasWhatsapp
+                  ? "WhatsApp desk unavailable"
+                  : items.length === 0
                   ? "Add at least one item to send"
                   : "Send quote basket via WhatsApp"
               }
@@ -488,7 +493,9 @@ export function QuoteBasketDrawer({
               )}
             </button>
             <p className="mt-1 text-center font-mono text-[11px] text-(--color-muted)">
-              WhatsApp Desk: +{waDigits}
+              {hasWhatsapp
+                ? `WhatsApp Desk: +${waDigits}`
+                : "WhatsApp Desk temporarily unavailable"}
             </p>
           </div>
 
@@ -517,9 +524,11 @@ export function QuoteBasketDrawer({
                 </>
               )}
             </button>
-            <p className="mt-1 text-center font-mono text-[11px] text-(--color-muted)">
-              Sales Email: {primaryEmail}
-            </p>
+            {primaryEmail && (
+              <p className="mt-1 text-center font-mono text-[11px] text-(--color-muted)">
+                Sales Email: {primaryEmail}
+              </p>
+            )}
           </div>
 
           {items.length === 0 && (

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Compass,
   ExternalLink,
+  FilePlus2,
   Globe,
   LogOut,
   Package,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import type {
   AdminSession,
+  DynamicPage,
   SiteConfig,
   SiteTrafficMetrics,
   StoredQuote,
@@ -35,11 +37,13 @@ import {
   type ArticleViewRecord,
   type EditorialArticle,
 } from "@/features/admin/editorial";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { hasCapability, type RbacActor } from "@/features/admin/rbac";
 import { DEFAULT_SITE_CONFIG } from "@/features/admin/site-defaults";
 import type { ProductFactSheet } from "@/features/catalog/schema";
 import { AdminCatalogTab } from "./tabs/AdminCatalogTab";
 import { AdminEditorialTab } from "./tabs/AdminEditorialTab";
+import { AdminPagesTab } from "./tabs/AdminPagesTab";
 import { AdminQuotesTab } from "./tabs/AdminQuotesTab";
 import { AdminNavigationTab, AdminSiteTab } from "./tabs/AdminSiteAndNavTabs";
 import { AdminProfileTab, AdminTeamTab } from "./tabs/AdminTeamAndProfileTabs";
@@ -49,6 +53,7 @@ type AdminTabKey =
   | "products"
   | "quotes"
   | "articles"
+  | "pages"
   | "navigation"
   | "site"
   | "team"
@@ -62,6 +67,7 @@ interface AdminDashboardClientProps {
   initialProducts?: ProductFactSheet[];
   initialQuotes?: StoredQuote[];
   initialArticles?: EditorialArticle[];
+  initialDynamicPages?: DynamicPage[];
   initialViews?: ArticleViewRecord[];
   initialSiteConfig?: SiteConfig;
   initialTrafficMetrics?: SiteTrafficMetrics;
@@ -81,6 +87,11 @@ const FALLBACK_METRICS: SiteTrafficMetrics = {
   quoteEmail: 0,
 };
 
+function formatIsoDisplay(iso: string): string {
+  if (!iso.includes("T")) return iso;
+  return iso.slice(0, 16).replace("T", " ") + " UTC";
+}
+
 export function AdminDashboardClient({
   session,
   initialBlogEnabled,
@@ -89,6 +100,7 @@ export function AdminDashboardClient({
   initialProducts = [],
   initialQuotes = [],
   initialArticles = [],
+  initialDynamicPages = [],
   initialViews = [],
   initialSiteConfig = DEFAULT_SITE_CONFIG,
   initialTrafficMetrics = FALLBACK_METRICS,
@@ -116,6 +128,7 @@ export function AdminDashboardClient({
   const [products, setProducts] = useState<ProductFactSheet[]>(initialProducts);
   const [quotes, setQuotes] = useState<StoredQuote[]>(initialQuotes);
   const [articles, setArticles] = useState<EditorialArticle[]>(initialArticles);
+  const [dynamicPages, setDynamicPages] = useState<DynamicPage[]>(initialDynamicPages);
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(initialSiteConfig);
   const [traffic, setTraffic] = useState<SiteTrafficMetrics>(initialTrafficMetrics);
   const [displayName, setDisplayName] = useState(session.name);
@@ -179,23 +192,21 @@ export function AdminDashboardClient({
 
   const refreshActivityAndTeam = async () => {
     const [actRes, trafficRes] = await Promise.all([
-      fetch("/api/admin/activity"),
-      fetch("/api/analytics/pageview"),
-    ]);
-    if (actRes.ok) {
-      const json = (await actRes.json()) as {
+      safeFetchJson<{
+        ok: boolean;
         activities: UserActivityEntry[];
         team: TeamMemberRecord[];
-      };
-      setActivities(json.activities);
-      setTeam(json.team);
+      }>("/api/admin/activity"),
+      safeFetchJson<{ ok: boolean; metrics?: SiteTrafficMetrics }>(
+        "/api/analytics/pageview"
+      ),
+    ]);
+    if (actRes.ok) {
+      setActivities(actRes.data.activities);
+      setTeam(actRes.data.team);
     }
-    if (trafficRes.ok) {
-      const tJson = (await trafficRes.json()) as {
-        ok: boolean;
-        metrics?: SiteTrafficMetrics;
-      };
-      if (tJson.ok && tJson.metrics) setTraffic(tJson.metrics);
+    if (trafficRes.ok && trafficRes.data.metrics) {
+      setTraffic(trafficRes.data.metrics);
     }
   };
 
@@ -209,7 +220,11 @@ export function AdminDashboardClient({
       return;
     }
 
-    const res = await fetch("/api/admin/articles", {
+    const res = await safeFetchJson<{
+      ok: boolean;
+      articles?: EditorialArticle[];
+      error?: string;
+    }>("/api/admin/articles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -227,16 +242,12 @@ export function AdminDashboardClient({
         featuredForMenu: art.featuredForMenu,
       }),
     });
-    const json = (await res.json()) as {
-      ok: boolean;
-      articles?: EditorialArticle[];
-      error?: string;
-    };
-    if (!res.ok || !json.ok) {
-      setOverviewNotice(json.error ?? "Approval failed.");
+
+    if (!res.ok) {
+      setOverviewNotice(res.error);
       return;
     }
-    if (json.articles) setArticles(json.articles);
+    if (res.data.articles) setArticles(res.data.articles);
     setOverviewNotice(`Approved and published "${art.title}".`);
     await refreshActivityAndTeam();
   };
@@ -283,7 +294,15 @@ export function AdminDashboardClient({
       icon: <BookOpen className="h-4 w-4" aria-hidden="true" />,
       visible: canWriteArticles,
       badge: pendingApproval.length || undefined,
-      hint: "Compose and publish technical articles",
+      hint: "Compose, publish and delete articles",
+    },
+    {
+      key: "pages",
+      label: "Pages & Templates",
+      icon: <FilePlus2 className="h-4 w-4" aria-hidden="true" />,
+      visible: isSuperAdmin,
+      badge: dynamicPages.length || undefined,
+      hint: "Build new menu pages without code",
     },
     {
       key: "navigation",
@@ -408,7 +427,6 @@ export function AdminDashboardClient({
                 </div>
               )}
 
-              {/* Google Site Kit Style Site Traffic KPI Row */}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-xl border border-(--color-border) bg-white p-4">
                   <p className="text-xs font-bold text-(--color-muted) uppercase">
@@ -456,7 +474,6 @@ export function AdminDashboardClient({
                 </div>
               </div>
 
-              {/* Site Kit 14-Day Traffic Chart + Top Pages & Searches */}
               <div className="grid gap-6 xl:grid-cols-12">
                 <div className="rounded-xl border border-(--color-border) bg-white p-6 xl:col-span-6">
                   <div className="flex items-center justify-between gap-2">
@@ -501,10 +518,7 @@ export function AdminDashboardClient({
                     </h2>
                     <ul className="mt-3 space-y-2 text-xs">
                       {traffic.topPages.map((p) => (
-                        <li
-                          key={p.path}
-                          className="flex items-center justify-between gap-2"
-                        >
+                        <li key={p.path} className="flex items-center justify-between gap-2">
                           <span className="truncate font-mono text-(--color-brand-navy)">
                             {p.path}
                           </span>
@@ -523,10 +537,7 @@ export function AdminDashboardClient({
                     </h2>
                     <ul className="mt-3 space-y-2 text-xs">
                       {traffic.topSearches.map((s) => (
-                        <li
-                          key={s.query}
-                          className="flex items-center justify-between gap-2"
-                        >
+                        <li key={s.query} className="flex items-center justify-between gap-2">
                           <span className="truncate font-medium text-(--color-text)">
                             &ldquo;{s.query}&rdquo;
                           </span>
@@ -683,7 +694,7 @@ export function AdminDashboardClient({
                         </span>
                       </div>
                       <span className="font-mono text-xs tabular-nums text-(--color-muted)">
-                        {act.timestamp}
+                        {formatIsoDisplay(act.timestamp)}
                       </span>
                     </div>
                   ))}
@@ -705,6 +716,10 @@ export function AdminDashboardClient({
             <AdminQuotesTab
               quotes={quotes}
               canHandleQuotes={canHandleQuotes}
+              whatsappNumber={siteConfig.whatsappNumber}
+              primaryEmail={siteConfig.primaryEmail}
+              primaryPhone={siteConfig.primaryPhone}
+              onContactsUpdated={setSiteConfig}
               onQuotesUpdated={setQuotes}
               onActivityRefresh={refreshActivityAndTeam}
             />
@@ -726,11 +741,22 @@ export function AdminDashboardClient({
             />
           )}
 
+          {activeTab === "pages" && isSuperAdmin && (
+            <AdminPagesTab
+              pages={dynamicPages}
+              products={products}
+              onPagesUpdated={setDynamicPages}
+              onActivityRefresh={refreshActivityAndTeam}
+            />
+          )}
+
           {activeTab === "navigation" && isSuperAdmin && (
             <AdminNavigationTab
               siteConfig={siteConfig}
               products={products}
               publishedArticles={publishedArticles}
+              dynamicPages={dynamicPages}
+              onOpenPagesBuilder={() => setActiveTab("pages")}
               onSiteConfigUpdated={setSiteConfig}
               onActivityRefresh={refreshActivityAndTeam}
             />

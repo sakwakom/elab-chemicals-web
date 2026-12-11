@@ -41,7 +41,7 @@ const CODE_OF_CONDUCT_PREVIEW_PAGES = [
     page: 1,
     heading: "CODE OF CONDUCT POLICY",
     subheading: "FOR ELAB CHEMICALS LIMITED",
-    body: "Email: info@elabchemicals.com · Version 1: 30th July 2022",
+    body: "Email: info@elabchemicals.com · Version 1",
   },
   {
     page: 2,

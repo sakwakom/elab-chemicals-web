@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { Save } from "lucide-react";
 import type { SiteConfig, StoredQuote } from "@/features/admin/auth-store";
+import { safeFetchJson } from "@/lib/fetch-json";
 
 interface AdminQuotesTabProps {
   quotes: StoredQuote[];
@@ -18,9 +19,9 @@ interface AdminQuotesTabProps {
 export function AdminQuotesTab({
   quotes,
   canHandleQuotes,
-  whatsappNumber = "254705789408",
-  primaryEmail = "info@elabchemicals.com",
-  primaryPhone = "+254 (0) 705 789 408",
+  whatsappNumber = "",
+  primaryEmail = "",
+  primaryPhone = "",
   onContactsUpdated,
   onQuotesUpdated,
   onActivityRefresh,
@@ -34,7 +35,9 @@ export function AdminQuotesTab({
   const [emailDraft, setEmailDraft] = useState(primaryEmail);
   const [phoneDraft, setPhoneDraft] = useState(primaryPhone);
   const [savingContacts, setSavingContacts] = useState(false);
-  const [contactMsg, setContactMsg] = useState<string | null>(null);
+  const [contactMsg, setContactMsg] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
 
   const visibleQuotes = useMemo(() => {
     if (filter === "all") return quotes;
@@ -46,71 +49,77 @@ export function AdminQuotesTab({
     if (!canHandleQuotes || savingContacts) return;
     setSavingContacts(true);
     setContactMsg(null);
-    try {
-      const res = await fetch("/api/admin/site", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          whatsappNumber: waDraft.trim(),
-          primaryEmail: emailDraft.trim(),
-          primaryPhone: phoneDraft.trim(),
-        }),
+
+    const result = await safeFetchJson<{
+      ok: boolean;
+      siteConfig?: SiteConfig;
+      persisted?: boolean;
+      persistenceError?: string;
+      error?: string;
+    }>("/api/admin/site", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        whatsappNumber: waDraft.trim(),
+        primaryEmail: emailDraft.trim(),
+        primaryPhone: phoneDraft.trim(),
+      }),
+    });
+
+    setSavingContacts(false);
+    if (!result.ok) {
+      setContactMsg({
+        ok: false,
+        text: `${result.error} Please reload the admin page and try again.`,
       });
-      const json = (await res.json()) as {
-        ok: boolean;
-        siteConfig?: SiteConfig;
-        error?: string;
-      };
-      if (!res.ok || !json.ok) {
-        setContactMsg(json.error ?? "Unable to update quote desk contacts.");
-        return;
-      }
-      if (json.siteConfig && onContactsUpdated) {
-        onContactsUpdated(json.siteConfig);
-      }
-      setContactMsg("Updated Quote Basket WhatsApp & Email destination.");
-      await onActivityRefresh();
-    } catch {
-      setContactMsg("Network error saving quote desk contacts.");
-    } finally {
-      setSavingContacts(false);
+      return;
     }
+
+    if (result.data.siteConfig && onContactsUpdated) {
+      onContactsUpdated(result.data.siteConfig);
+    }
+
+    const warn =
+      result.data.persisted === false && result.data.persistenceError
+        ? ` (${result.data.persistenceError})`
+        : "";
+    setContactMsg({
+      ok: result.data.persisted !== false,
+      text: `Updated Quote Basket WhatsApp & Email destination.${warn}`,
+    });
+    await onActivityRefresh();
   };
 
   const handleUpdate = async (rfqRef: string, nextStatus: "pending" | "handled") => {
     if (!canHandleQuotes || busyRef) return;
     setBusyRef(rfqRef);
     setFeedback(null);
-    try {
-      const existing = quotes.find((q) => q.rfqRef === rfqRef);
-      const notes = notesDraft[rfqRef] ?? existing?.notes ?? "";
-      const res = await fetch("/api/admin/quotes", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rfqRef, status: nextStatus, notes }),
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        quotes?: StoredQuote[];
-        error?: string;
-      };
-      if (!res.ok || !json.ok) {
-        setFeedback(json.error ?? "Unable to update quote.");
-        return;
-      }
-      if (json.quotes) onQuotesUpdated(json.quotes);
-      setFeedback(`Updated ${rfqRef} to ${nextStatus}.`);
-      await onActivityRefresh();
-    } catch {
-      setFeedback("Network error updating quote.");
-    } finally {
-      setBusyRef(null);
+
+    const existing = quotes.find((q) => q.rfqRef === rfqRef);
+    const notes = notesDraft[rfqRef] ?? existing?.notes ?? "";
+    const result = await safeFetchJson<{
+      ok: boolean;
+      quotes?: StoredQuote[];
+      error?: string;
+    }>("/api/admin/quotes", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rfqRef, status: nextStatus, notes }),
+    });
+
+    setBusyRef(null);
+    if (!result.ok) {
+      setFeedback(result.error);
+      return;
     }
+
+    if (result.data.quotes) onQuotesUpdated(result.data.quotes);
+    setFeedback(`Updated ${rfqRef} to ${nextStatus}.`);
+    await onActivityRefresh();
   };
 
   return (
     <div className="space-y-6">
-      {/* Quote Basket Destination Editor (Available to Super Admin & Permitted Quote Staff) */}
       {canHandleQuotes && (
         <form
           onSubmit={handleSaveContacts}
@@ -146,7 +155,7 @@ export function AdminQuotesTab({
                 required
                 value={waDraft}
                 onChange={(e) => setWaDraft(e.target.value)}
-                placeholder="254705789408"
+                placeholder="e.g. 254705789408"
                 className="mt-1 min-h-10 w-full rounded-[6px] border border-(--color-border) px-3 font-mono text-xs"
               />
             </div>
@@ -159,7 +168,7 @@ export function AdminQuotesTab({
                 required
                 value={emailDraft}
                 onChange={(e) => setEmailDraft(e.target.value)}
-                placeholder="info@elabchemicals.com"
+                placeholder="sales@example.com"
                 className="mt-1 min-h-10 w-full rounded-[6px] border border-(--color-border) px-3 text-xs"
               />
             </div>
@@ -172,14 +181,20 @@ export function AdminQuotesTab({
                 required
                 value={phoneDraft}
                 onChange={(e) => setPhoneDraft(e.target.value)}
-                placeholder="+254 (0) 705 789 408"
+                placeholder="+254 ..."
                 className="mt-1 min-h-10 w-full rounded-[6px] border border-(--color-border) px-3 text-xs"
               />
             </div>
           </div>
 
           {contactMsg && (
-            <p className="text-xs font-semibold text-(--color-eco)">{contactMsg}</p>
+            <p
+              className={`text-xs font-semibold ${
+                contactMsg.ok ? "text-(--color-eco)" : "text-(--color-primary)"
+              }`}
+            >
+              {contactMsg.text}
+            </p>
           )}
         </form>
       )}

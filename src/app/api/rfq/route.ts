@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { addIncomingQuote, getSiteConfig } from "@/features/admin/auth-store";
+import {
+  addIncomingQuote,
+  generateTrackingRef,
+  getSiteConfig,
+} from "@/features/admin/auth-store";
 import { signWebhookPayload } from "@/features/admin/webhooks";
+import { sendTransactionalEmail } from "@/features/notifications/email";
 import { RfqSubmissionSchema } from "@/features/rfq/schema";
 
 export async function POST(request: Request) {
@@ -22,7 +27,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const rfqRef = `RFQ-${Math.floor(1000 + Math.random() * 9000)}`;
+    const rfqRef = generateTrackingRef("RFQ");
     addIncomingQuote({
       rfqRef,
       companyName: parsed.data.companyName,
@@ -34,9 +39,10 @@ export async function POST(request: Request) {
       requestCallback: parsed.data.requestCallback,
       items: parsed.data.items,
     });
-    const webhookUrl = process.env.CRM_WEBHOOK_URL;
 
-    if (webhookUrl) {
+    const webhookUrl = process.env.CRM_WEBHOOK_URL;
+    const webhookSecret = process.env.WEBHOOK_SECRET?.trim();
+    if (webhookUrl && webhookSecret) {
       const eventPayload = JSON.stringify({
         event: "rfq.created",
         rfqRef,
@@ -44,10 +50,7 @@ export async function POST(request: Request) {
         destinationWhatsapp: siteConfig.whatsappNumber,
         data: parsed.data,
       });
-      const signature = signWebhookPayload(
-        eventPayload,
-        process.env.WEBHOOK_SECRET ?? "dev-secret"
-      );
+      const signature = signWebhookPayload(eventPayload, webhookSecret);
 
       fetch(webhookUrl, {
         method: "POST",
@@ -57,23 +60,48 @@ export async function POST(request: Request) {
         },
         body: eventPayload,
         signal: AbortSignal.timeout(4000),
-      }).catch(() => {
-        // Non-blocking fallback: RFQ remains saved locally/DB
+      }).catch((err) => {
+        console.error("[elab-rfq-webhook-error]", rfqRef, err);
       });
     }
 
-    const emailDelivered =
-      parsed.data.channel === "whatsapp" ? true : Boolean(process.env.RESEND_API_KEY);
+    let emailDelivered = false;
+    if (parsed.data.channel === "email") {
+      const itemsHtml = parsed.data.items
+        .map(
+          (i) =>
+            `<li>${i.canonicalName} (${i.code}) — <strong>${i.packSize}</strong> × ${i.quantity}</li>`
+        )
+        .join("");
+      const emailRes = await sendTransactionalEmail({
+        to: [siteConfig.primaryEmail],
+        replyTo: parsed.data.email || undefined,
+        subject: `New Quote Request ${rfqRef} — ${parsed.data.companyName}`,
+        html: `<h2>Quote Request ${rfqRef}</h2>
+          <p><strong>Facility:</strong> ${parsed.data.companyName}</p>
+          <p><strong>Contact:</strong> ${parsed.data.contactName} (${parsed.data.phone || "No phone"} / ${parsed.data.email || "No email"})</p>
+          ${parsed.data.region ? `<p><strong>Region:</strong> ${parsed.data.region}</p>` : ""}
+          ${parsed.data.requestCallback ? "<p><strong>Callback Requested:</strong> YES</p>" : ""}
+          <ul>${itemsHtml}</ul>`,
+      });
+      emailDelivered = emailRes.ok;
+    }
+
+    const message =
+      parsed.data.channel === "whatsapp"
+        ? `Quote request ${rfqRef} saved. Continue in WhatsApp below.`
+        : emailDelivered
+        ? `Quote request ${rfqRef} sent to ${siteConfig.primaryEmail}. Our Thika sales team will respond shortly.`
+        : `We saved your quote request (#${rfqRef}), but automatic email delivery is delayed. Send it immediately via WhatsApp below or call ${siteConfig.primaryPhone}.`;
 
     return NextResponse.json({
       ok: true,
       rfqRef,
       emailDelivered,
-      message: emailDelivered
-        ? `Quote request ${rfqRef} received. Our Thika sales team (${siteConfig.primaryEmail}) will respond shortly.`
-        : `We saved your quote request (#${rfqRef}), but automatic email delivery is delayed. Send it immediately via WhatsApp below or call ${siteConfig.primaryPhone}.`,
+      message,
     });
-  } catch {
+  } catch (err) {
+    console.error("[elab-rfq-error]", err);
     return NextResponse.json(
       {
         ok: false,

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import {
   ArrowRight,
@@ -52,13 +51,11 @@ function SlaSealIcon() {
       fill="none"
       aria-hidden="true"
     >
-      {/* Serrated rosette seal matching SLA excellence badge */}
       <path
         d="M18 2.2l2.1 2.2 2.9-.9 1.1 2.8 3 .2-.1 3 2.7 1.3-1.2 2.8 1.9 2.3-2.1 2.1.8 2.9-2.7 1.2-.2 3-3-.1-1.3 2.7-2.8-1.1-2.2 2.1-2.2-2.1-2.8 1.1-1.3-2.7-3 .1-.2-3-2.7-1.2.8-2.9-2.1-2.1 1.9-2.3-1.2-2.8 2.7-1.3-.1-3 3-.2 1.1-2.8 2.9.9L18 2.2z"
         fill="currentColor"
       />
       <circle cx="18" cy="18" r="11.5" stroke="#ffffff" strokeWidth="1.2" />
-      {/* Three stars */}
       <path
         d="M12.5 11.2l.5 1.1 1.2.2-.9.8.2 1.2-1-.6-1 .6.2-1.2-.9-.8 1.2-.2.5-1.1zM18 9.6l.6 1.2 1.3.2-.9.9.2 1.3-1.2-.6-1.2.6.2-1.3-.9-.9 1.3-.2.6-1.2zM23.5 11.2l.5 1.1 1.2.2-.9.8.2 1.2-1-.6-1 .6.2-1.2-.9-.8 1.2-.2.5-1.1z"
         fill="#ffffff"
@@ -99,10 +96,8 @@ function PillarIcon({ id }: { id: ValuePillar["id"] }) {
 async function HomePageContent() {
   await connection();
 
-  const cookieStore = await cookies();
-  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
-
   const siteConfig = getSiteConfig();
+  const blogEnabled = siteConfig.blogEnabled;
   const categoryNames = new Map(
     siteConfig.categories.map((c) => [c.slug, c.name.toUpperCase()])
   );
@@ -127,14 +122,12 @@ async function HomePageContent() {
 
   return (
     <div>
-      {/* 1. Dynamic Hero Slider */}
       <HeroSlider
         heroHeadline={siteConfig.heroHeadline}
         heroSubheadline={siteConfig.heroSubheadline}
         heroSlides={siteConfig.heroSlides}
       />
 
-      {/* 2. Modernized About Elab Split Section */}
       <section className="mx-auto grid max-w-360 items-center gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div className="lg:col-span-5">
           {siteConfig.homeAboutImageUrl ? (
@@ -187,10 +180,8 @@ async function HomePageContent() {
         </div>
       </section>
 
-      {/* 3. Scrollable Photo-Driven Products & Services Carousel */}
       <CategoryCarousel categories={siteConfig.categories} />
 
-      {/* 4. Why Choose Elab Split Bento Grid */}
       <section className="mx-auto grid max-w-360 items-start gap-8 px-6 py-12 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div className="lg:col-span-4">
           <h2 className="text-2xl font-bold text-(--color-text)">
@@ -237,7 +228,6 @@ async function HomePageContent() {
         </div>
       </section>
 
-      {/* 5. Get Expert Consultancy Banner */}
       <section className="bg-(--color-eco) text-white">
         <div className="mx-auto flex max-w-360 flex-wrap items-center justify-between gap-4 px-6 py-8 lg:px-8">
           <div>
@@ -260,7 +250,6 @@ async function HomePageContent() {
         </div>
       </section>
 
-      {/* 6. Conditional Live "Latest From Us" Blog Section */}
       {blogEnabled && published.length > 0 && (
         <section className="bg-(--color-surface) py-12">
           <div className="mx-auto max-w-360 px-6 lg:px-8">

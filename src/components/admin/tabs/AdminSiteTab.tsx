@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus, Save, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
 import { AssetPickerField } from "@/components/admin/AssetPickerField";
 import type { BranchLocation, SiteConfig } from "@/features/admin/auth-store";
+import { safeFetchJson } from "@/lib/fetch-json";
 
 interface AdminSiteTabProps {
   siteConfig: SiteConfig;
@@ -23,24 +24,30 @@ export function AdminSiteTab({
 }: AdminSiteTabProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const handleToggleBlog = async () => {
     const next = !blogEnabled;
-    onBlogToggled(next);
-    await fetch("/api/admin/flags", {
+    setNotice(null);
+    const res = await safeFetchJson<{
+      ok: boolean;
+      blogEnabled?: boolean;
+      persisted?: boolean;
+      persistenceError?: string;
+    }>("/api/admin/flags", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ blogEnabled: next }),
     });
-    await fetch("/api/admin/activity", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "TOGGLED_BLOG_MENU",
-        target: next ? "Blog ON" : "Blog OFF",
-      }),
-    });
+    if (!res.ok) {
+      setNotice({ ok: false, text: res.error });
+      return;
+    }
+    onBlogToggled(next);
+    onSiteConfigUpdated({ ...siteConfig, blogEnabled: next });
+    if (res.data.persisted === false && res.data.persistenceError) {
+      setNotice({ ok: false, text: res.data.persistenceError });
+    }
     await onActivityRefresh();
     router.refresh();
   };
@@ -76,7 +83,8 @@ export function AdminSiteTab({
           secondaryCtaLabel: "Book Audit",
           secondaryCtaHref: "/contact?topic=audit",
           visualTag: "ELAB CHEMICALS",
-          imageSrc: "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya-v2.webp",
+          imageSrc:
+            "/images/hero/elab-chemicals-industrial-hygiene-sanitation-kenya-v2.webp",
           imageAlt: "Elab Chemicals industrial hygiene solution",
         },
       ],
@@ -86,48 +94,53 @@ export function AdminSiteTab({
   const saveSite = async () => {
     setSaving(true);
     setNotice(null);
-    try {
-      const res = await fetch("/api/admin/site", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          logoUrl: siteConfig.logoUrl,
-          heroHeadline: siteConfig.heroHeadline,
-          heroSubheadline: siteConfig.heroSubheadline,
-          heroSlides: siteConfig.heroSlides,
-          homeAboutImageUrl: siteConfig.homeAboutImageUrl,
-          homeAboutImageAlt: siteConfig.homeAboutImageAlt,
-          aboutStory: siteConfig.aboutStory,
-          aboutHeroImageUrl: siteConfig.aboutHeroImageUrl,
-          aboutHeroImageAlt: siteConfig.aboutHeroImageAlt,
-          aboutStoryImageUrl: siteConfig.aboutStoryImageUrl,
-          aboutStoryImageAlt: siteConfig.aboutStoryImageAlt,
-          codeOfConductPdfUrl: siteConfig.codeOfConductPdfUrl,
-          gaMeasurementId: siteConfig.gaMeasurementId,
-          primaryPhone: siteConfig.primaryPhone,
-          primaryEmail: siteConfig.primaryEmail,
-          whatsappNumber: siteConfig.whatsappNumber,
-          branches: siteConfig.branches,
-        }),
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        siteConfig?: SiteConfig;
-        error?: string;
-      };
-      if (!res.ok || !json.ok) {
-        setNotice(json.error ?? "Failed to save site settings.");
-        return;
-      }
-      if (json.siteConfig) onSiteConfigUpdated(json.siteConfig);
-      setNotice("Saved all site images, hero slides, quote contacts, and branch maps.");
-      await onActivityRefresh();
-      router.refresh();
-    } catch {
-      setNotice("Network error saving site settings.");
-    } finally {
-      setSaving(false);
+    const res = await safeFetchJson<{
+      ok: boolean;
+      siteConfig?: SiteConfig;
+      persisted?: boolean;
+      persistenceError?: string;
+      error?: string;
+    }>("/api/admin/site", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        logoUrl: siteConfig.logoUrl,
+        heroHeadline: siteConfig.heroHeadline,
+        heroSubheadline: siteConfig.heroSubheadline,
+        heroSlides: siteConfig.heroSlides,
+        homeAboutImageUrl: siteConfig.homeAboutImageUrl,
+        homeAboutImageAlt: siteConfig.homeAboutImageAlt,
+        aboutStory: siteConfig.aboutStory,
+        aboutHeroImageUrl: siteConfig.aboutHeroImageUrl,
+        aboutHeroImageAlt: siteConfig.aboutHeroImageAlt,
+        aboutStoryImageUrl: siteConfig.aboutStoryImageUrl,
+        aboutStoryImageAlt: siteConfig.aboutStoryImageAlt,
+        codeOfConductPdfUrl: siteConfig.codeOfConductPdfUrl,
+        gaMeasurementId: siteConfig.gaMeasurementId,
+        primaryPhone: siteConfig.primaryPhone,
+        primaryEmail: siteConfig.primaryEmail,
+        whatsappNumber: siteConfig.whatsappNumber,
+        branches: siteConfig.branches,
+      }),
+    });
+    setSaving(false);
+
+    if (!res.ok) {
+      setNotice({ ok: false, text: res.error });
+      return;
     }
+
+    if (res.data.siteConfig) onSiteConfigUpdated(res.data.siteConfig);
+    const warn =
+      res.data.persisted === false && res.data.persistenceError
+        ? ` (${res.data.persistenceError})`
+        : "";
+    setNotice({
+      ok: res.data.persisted !== false,
+      text: `Saved all site images, hero slides, quote contacts, and branch maps.${warn}`,
+    });
+    await onActivityRefresh();
+    router.refresh();
   };
 
   return (
@@ -138,7 +151,7 @@ export function AdminSiteTab({
             Public Blog &amp; Technical Articles Visibility
           </h2>
           <p className="text-xs text-(--color-muted)">
-            Toggle Blog navigation and Homepage &ldquo;Latest From Us&rdquo; ON or OFF.
+            Toggle Blog navigation and Homepage &ldquo;Latest From Us&rdquo; ON or OFF for all visitors.
           </p>
         </div>
         <button
@@ -175,7 +188,7 @@ export function AdminSiteTab({
         />
 
         <AssetPickerField
-          label="Homepage 'WHO WE ARE' Photo"
+          label="Homepage 'WHO WE ARE' Photo (Used for Default Site OG Preview w/ 30% Logo)"
           kind="image"
           folder="about"
           value={siteConfig.homeAboutImageUrl}
@@ -185,7 +198,7 @@ export function AdminSiteTab({
         />
 
         <AssetPickerField
-          label="About Us — Team / Office Photo (Right Side)"
+          label="About Us — Team / Office Photo (Right Side & About OG w/ 20% Logo)"
           kind="image"
           folder="about"
           value={siteConfig.aboutStoryImageUrl}
@@ -541,8 +554,14 @@ export function AdminSiteTab({
         ))}
 
         {notice && (
-          <p className="rounded bg-emerald-50 p-3 text-xs font-semibold text-(--color-eco)">
-            {notice}
+          <p
+            className={`rounded p-3 text-xs font-semibold ${
+              notice.ok
+                ? "bg-emerald-50 text-(--color-eco)"
+                : "bg-red-50 text-(--color-primary)"
+            }`}
+          >
+            {notice.text}
           </p>
         )}
 

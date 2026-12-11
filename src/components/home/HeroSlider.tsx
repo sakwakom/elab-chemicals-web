@@ -305,8 +305,9 @@ export function HeroSlider({
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto flex max-w-360 items-center justify-between border-t border-white/15 px-6 py-3 lg:px-8">
-        <div className="flex items-center gap-2">
+      {/* Manual Controls with 44x44px Touch Targets */}
+      <div className="relative z-10 mx-auto flex max-w-360 items-center justify-between border-t border-white/15 px-6 py-2 lg:px-8">
+        <div className="flex items-center">
           {slides.map((s, i) => (
             <button
               key={s.id}
@@ -314,10 +315,14 @@ export function HeroSlider({
               data-hint="Jump to featured hero slide"
               aria-label={`Go to slide ${i + 1}`}
               onClick={() => setIndex(i)}
-              className={`h-2.5 rounded-full transition-all ${
-                i === activeIndex ? "w-8 bg-white" : "w-2.5 bg-white/40 hover:bg-white/70"
-              }`}
-            />
+              className="flex min-h-11 min-w-11 items-center justify-center"
+            >
+              <span
+                className={`block h-2.5 rounded-full transition-all ${
+                  i === activeIndex ? "w-8 bg-white" : "w-2.5 bg-white/45 hover:bg-white/75"
+                }`}
+              />
+            </button>
           ))}
         </div>
 

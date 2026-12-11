@@ -11,9 +11,16 @@ const EmailWebhookSchema = z.object({
 export async function POST(request: Request) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-elab-signature") ?? "";
-  const secret = process.env.WEBHOOK_SECRET;
+  const secret = process.env.WEBHOOK_SECRET?.trim();
 
-  if (secret && !verifyWebhookSignature(rawBody, signature, secret)) {
+  if (!secret) {
+    return NextResponse.json(
+      { ok: false, error: "Webhook verification is not configured." },
+      { status: 503 }
+    );
+  }
+
+  if (!signature || !verifyWebhookSignature(rawBody, signature, secret)) {
     return NextResponse.json({ ok: false, error: "Invalid signature" }, { status: 401 });
   }
 

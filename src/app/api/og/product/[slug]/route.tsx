@@ -1,12 +1,32 @@
 import { ImageResponse } from "next/og";
-import { getProductBySlug } from "@/features/catalog/products-data";
+import { getSiteConfig, listAdminProducts } from "@/features/admin/auth-store";
+import { renderWatermarkedOgPng } from "@/features/og/watermark";
+
+const CACHE_HEADER = "public, max-age=86400, s-maxage=86400";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const product = getProductBySlug(slug);
+  const product = listAdminProducts().find((p) => p.slug === slug);
+  const siteConfig = getSiteConfig();
+
+  // If product has a photo, render 1200x630 PNG with 20% ELAB logo watermark
+  const primaryImage = product?.imageUrls?.[0];
+  if (primaryImage) {
+    const png = await renderWatermarkedOgPng({
+      imageUrl: primaryImage,
+      logoUrl: siteConfig.logoUrl,
+      watermarkOpacity: 0.2,
+      containMode: true,
+    });
+    if (png) {
+      return new Response(new Uint8Array(png), {
+        headers: { "Content-Type": "image/png", "Cache-Control": CACHE_HEADER },
+      });
+    }
+  }
 
   const title = product?.canonicalName ?? "Elab Chemicals Ltd";
   const code = product?.code ?? "2026 CATALOGUE";
@@ -30,7 +50,13 @@ export async function GET(
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
           <div
             style={{
               backgroundColor: "#FFFFFF",
@@ -57,8 +83,12 @@ export async function GET(
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div style={{ fontSize: "64px", fontWeight: 800, lineHeight: 1.1 }}>{title}</div>
-          <div style={{ fontSize: "28px", color: "#E6F0FA", lineHeight: 1.4 }}>{summary}</div>
+          <div style={{ fontSize: "64px", fontWeight: 800, lineHeight: 1.1 }}>
+            {title}
+          </div>
+          <div style={{ fontSize: "28px", color: "#E6F0FA", lineHeight: 1.4 }}>
+            {summary}
+          </div>
         </div>
 
         <div
@@ -72,10 +102,16 @@ export async function GET(
           }}
         >
           <span>Technical Data Sheet &amp; Pack Sizes</span>
-          <span>Thika, Kenya · +254 705 789 408</span>
+          <span>
+            Thika, Kenya · {siteConfig.primaryPhone}
+          </span>
         </div>
       </div>
     ),
-    { width: 1200, height: 630 }
+    {
+      width: 1200,
+      height: 630,
+      headers: { "Cache-Control": CACHE_HEADER },
+    }
   );
 }

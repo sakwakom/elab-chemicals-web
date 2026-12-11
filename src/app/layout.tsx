@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import {
@@ -22,10 +21,12 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
 });
 
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://elabchemicals.com"
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://elabchemicals.com"
-  ),
+  metadataBase: new URL(siteUrl),
   title: "Elab Chemicals Ltd | Industrial Hygiene & Water Treatment",
   description:
     "Effective, economical & environmentally friendly CIP/SIP sanitizers, personal hygiene, conveyor lubricants, and process water treatment solutions in Kenya.",
@@ -64,8 +65,6 @@ async function SiteChromeLoader({
 }) {
   await connection();
 
-  const cookieStore = await cookies();
-  const blogEnabled = cookieStore.get("elab_blog_enabled")?.value !== "false";
   const siteConfig = getSiteConfig();
   const products = listAdminProducts();
   const publishedArticles = listAllArticles().filter(
@@ -74,7 +73,7 @@ async function SiteChromeLoader({
 
   return (
     <SiteChrome
-      blogEnabled={blogEnabled}
+      blogEnabled={siteConfig.blogEnabled}
       siteConfig={siteConfig}
       products={products}
       publishedArticles={publishedArticles}

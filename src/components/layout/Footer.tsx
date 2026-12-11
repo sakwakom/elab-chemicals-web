@@ -1,23 +1,19 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
+import { CurrentYear } from "@/components/ui/CurrentYear";
 import type { SiteConfig } from "@/features/admin/auth-store";
 import { extractGoogleMapEmbedUrl } from "@/features/media/validation";
 import { BrandLogo } from "../ui/BrandLogo";
-import { CurrentYear } from "@/components/ui/CurrentYear";
 
 interface FooterProps {
   siteConfig?: SiteConfig;
 }
 
-// Embeds a map searching specifically for Elab Chemicals in Thika
-const FALLBACK_MAP_EMBED_URL = "https://maps.google.com/maps?q=Elab%20Chemicals%20Ltd%20Thika%20Kenya&t=&z=16&ie=UTF8&iwloc=&output=embed";
-// The exact short link you provided
-const FALLBACK_MAP_LINK = "https://maps.app.goo.gl/Bh9fXBJ86WRzG9t3A";
-
 export function Footer({ siteConfig }: FooterProps) {
   const primaryPhone = siteConfig?.primaryPhone ?? "+254 (0) 705 789 408";
   const primaryEmail = siteConfig?.primaryEmail ?? "info@elabchemicals.com";
-  const phoneHref = `tel:${primaryPhone.replace(/[^\d+]/g, "")}`;
+  const cleanPhone = primaryPhone.replace(/[^\d+]/g, "");
+  const phoneHref = cleanPhone ? `tel:${cleanPhone}` : null;
 
   const branches =
     siteConfig && siteConfig.branches.length > 0
@@ -37,21 +33,14 @@ export function Footer({ siteConfig }: FooterProps) {
   const mappedBranch = branches.find((b) =>
     Boolean(b.googleMapEmbedUrl && extractGoogleMapEmbedUrl(b.googleMapEmbedUrl))
   );
-  
-  const primaryBranch = mappedBranch ?? branches[0];
-  
-  // Use the exact embed URL from DB if valid; otherwise use our resolved fallback embed URL
   const safeMapUrl = mappedBranch?.googleMapEmbedUrl
     ? extractGoogleMapEmbedUrl(mappedBranch.googleMapEmbedUrl)
-    : FALLBACK_MAP_EMBED_URL;
-
-  // Use the exact short link for the "Open Map" button
-  const openMapUrl = FALLBACK_MAP_LINK;
+    : null;
+  const primaryBranch = mappedBranch ?? branches[0];
 
   return (
     <footer className="no-print bg-(--color-brand-navy) text-white">
       <div className="mx-auto grid max-w-360 gap-8 px-6 py-12 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
-        {/* Column 1: Brand */}
         <div>
           <BrandLogo variant="dark" logoUrl={siteConfig?.logoUrl} />
           <p className="mt-4 text-sm text-[#e6f0fa]">
@@ -63,17 +52,16 @@ export function Footer({ siteConfig }: FooterProps) {
           </p>
         </div>
 
-        {/* Column 2: Solutions */}
         <div>
           <h3 className="text-sm font-bold tracking-wider uppercase">
             Product Solutions
           </h3>
-          <ul className="mt-4 space-y-2.5 text-sm text-[#e6f0fa]">
+          <ul className="mt-3 space-y-1 text-sm text-[#e6f0fa]">
             <li>
               <Link
                 href="/products?category=personal-hygiene"
                 data-hint="Browse personal hygiene and housekeeping"
-                className="hover:underline"
+                className="inline-flex min-h-11 items-center hover:underline"
               >
                 Personal Hygiene &amp; Housekeeping
               </Link>
@@ -82,7 +70,7 @@ export function Footer({ siteConfig }: FooterProps) {
               <Link
                 href="/products?category=cip-sip-sanitizers"
                 data-hint="Browse CIP and SIP sanitizers"
-                className="hover:underline"
+                className="inline-flex min-h-11 items-center hover:underline"
               >
                 CIP &amp; SIP Sanitizers
               </Link>
@@ -91,7 +79,7 @@ export function Footer({ siteConfig }: FooterProps) {
               <Link
                 href="/products?category=conveyor-lubricants"
                 data-hint="Browse conveyor chain lubricants"
-                className="hover:underline"
+                className="inline-flex min-h-11 items-center hover:underline"
               >
                 Conveyor Lubricants
               </Link>
@@ -100,7 +88,7 @@ export function Footer({ siteConfig }: FooterProps) {
               <Link
                 href="/products?category=process-water-treatment"
                 data-hint="Browse boiler and cooling water chemicals"
-                className="hover:underline"
+                className="inline-flex min-h-11 items-center hover:underline"
               >
                 Process Water Treatment
               </Link>
@@ -109,7 +97,7 @@ export function Footer({ siteConfig }: FooterProps) {
               <Link
                 href="/about#code-of-conduct"
                 data-hint="Read Elab Code of Conduct"
-                className="hover:underline"
+                className="inline-flex min-h-11 items-center hover:underline"
               >
                 Code of Conduct
               </Link>
@@ -117,14 +105,13 @@ export function Footer({ siteConfig }: FooterProps) {
           </ul>
         </div>
 
-        {/* Column 3: Branches & Contact */}
         <div>
           <h3 className="text-sm font-bold tracking-wider uppercase">
             Branches &amp; Contact
           </h3>
-          <ul className="mt-4 space-y-3 text-sm text-[#e6f0fa]">
+          <ul className="mt-3 space-y-2 text-sm text-[#e6f0fa]">
             {branches.map((branch) => (
-              <li key={branch.id} className="flex items-start gap-2">
+              <li key={branch.id} className="flex items-start gap-2 py-1">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   <strong className="font-semibold text-white">
@@ -136,76 +123,83 @@ export function Footer({ siteConfig }: FooterProps) {
                 </span>
               </li>
             ))}
-            <li className="flex items-center gap-2 tabular-nums">
-              <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <a
-                href={phoneHref}
-                data-hint="Call Elab Chemicals Kenya"
-                className="font-semibold text-white hover:underline"
-              >
-                {primaryPhone}
-              </a>
-            </li>
-            <li className="flex items-center gap-2">
-              <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <a
-                href={`mailto:${primaryEmail}`}
-                data-hint="Email Elab Chemicals support"
-                className="hover:underline"
-              >
-                {primaryEmail}
-              </a>
-            </li>
+            {phoneHref && (
+              <li className="flex items-center gap-2 tabular-nums">
+                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <a
+                  href={phoneHref}
+                  data-hint="Call Elab Chemicals Kenya"
+                  className="inline-flex min-h-11 items-center font-semibold text-white hover:underline"
+                >
+                  {primaryPhone}
+                </a>
+              </li>
+            )}
+            {primaryEmail && (
+              <li className="flex items-center gap-2">
+                <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <a
+                  href={`mailto:${primaryEmail}`}
+                  data-hint="Email Elab Chemicals support"
+                  className="inline-flex min-h-11 items-center hover:underline"
+                >
+                  {primaryEmail}
+                </a>
+              </li>
+            )}
           </ul>
         </div>
 
-        {/* Column 4: Live Embedded Google Map + Animated Beaming Pin */}
         <div>
           <h3 className="text-sm font-bold tracking-wider uppercase">
             Find Us in {primaryBranch?.city?.split(",")[0] || "Thika"}
           </h3>
 
-          <div className="relative mt-4 h-44 overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#0b2e4f]">
-            {/* Custom flicker animation for the pin */}
-            <style jsx>{`
-              @keyframes flicker-pin {
-                0%, 100% { opacity: 1; }
-                50% { opacity: 0.3; }
-              }
-              .animate-flicker-pin {
-                animation: flicker-pin 1.2s ease-in-out infinite;
-              }
-              @media (prefers-reduced-motion: reduce) {
-                .animate-flicker-pin {
-                  animation: none;
-                  opacity: 1;
-                }
-              }
-            `}</style>
-
-            <iframe
-              src={safeMapUrl || undefined}
-              title={`${primaryBranch?.name ?? "Elab Chemicals"} Google Map`}
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-              className="h-full w-full border-0"
-            />
-            
-            {/* Clickable overlay for the animated pin */}
-            <a 
-              href={openMapUrl}
+          {safeMapUrl ? (
+            <div className="relative mt-4 h-44 overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#0b2e4f]">
+              <iframe
+                src={safeMapUrl}
+                title={`${primaryBranch?.name ?? "Elab Chemicals"} Google Map`}
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+              <div className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-md bg-(--color-brand-navy)/95 px-2.5 py-1 text-[11px] font-semibold text-white shadow">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-85" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#c81e2b]" />
+                </span>
+                <span>{primaryBranch?.name ?? "Thika Head Office"}</span>
+              </div>
+            </div>
+          ) : (
+            <a
+              href={`https://maps.google.com/?q=${encodeURIComponent(
+                `${primaryBranch?.name ?? "Elab Chemicals Ltd"} ${primaryBranch?.address ?? "Thika Kenya"}`
+              )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-md bg-(--color-brand-navy)/95 px-2.5 py-1 text-[11px] font-semibold text-white shadow transition-opacity hover:opacity-90"
+              data-hint="Open Elab location map"
+              className="relative mt-4 flex h-40 items-center justify-center overflow-hidden rounded-[10px] border border-(--color-brand-blue) bg-[#e6f0fa] text-(--color-brand-navy) transition-opacity hover:opacity-95"
             >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-85" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#c81e2b] animate-flicker-pin" />
+              <div
+                className="absolute inset-0 opacity-35"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
+                  backgroundSize: "32px 32px",
+                }}
+              />
+              <span className="relative flex items-center gap-2 rounded-md bg-(--color-brand-navy) px-3 py-1.5 text-xs font-semibold text-white shadow">
+                <span className="relative flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c81e2b] opacity-80" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-[#c81e2b]" />
+                </span>
+                {primaryBranch?.city || "Thika · Munene Area"} (Open Map)
               </span>
-              <span>{primaryBranch?.name ?? "Thika Head Office"}</span>
             </a>
-          </div>
+          )}
         </div>
       </div>
     </footer>
